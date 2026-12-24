@@ -34,6 +34,7 @@ on:
           - KDE
           - KDE mobile
           - GNOME
+          - Phosh
           - Anland Next
           - Niri
           - Hyprland
@@ -50,7 +51,7 @@ on:
         type: boolean
         default: true
       display_backend:
-        description: Display backend (x11 auto-upgrades to anland-wayland on Wayland-only targets/desktops; zygone-wayland supports KDE/KDE mobile/GNOME on Debian-13/Ubuntu-26/Fedora-43..45/Arch, Niri on Fedora-43..45/Arch, and Hyprland on Arch)
+        description: Display backend (x11 auto-upgrades to zygone-wayland for Phosh and to anland-wayland on other Wayland-only targets/desktops; zygone-wayland supports KDE/KDE mobile/GNOME on Debian-13/Ubuntu-26/Fedora-43..45/Arch, Phosh on Debian-13/Ubuntu-26, Niri on Fedora-43..45/Arch, and Hyprland on Arch)
         required: true
         type: choice
         default: x11

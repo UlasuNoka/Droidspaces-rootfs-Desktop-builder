@@ -6,6 +6,7 @@ desktop_normalize() {
         KDE|kde) printf '%s\n' kde ;;
         'KDE mobile'|kde-mobile) printf '%s\n' kde-mobile ;;
         GNOME|gnome) printf '%s\n' gnome ;;
+        Phosh|phosh) printf '%s\n' phosh ;;
         'Anland Next'|anland-next) printf '%s\n' anland-next ;;
         Niri|niri) printf '%s\n' niri ;;
         Hyprland|hyprland) printf '%s\n' hyprland ;;
@@ -21,6 +22,7 @@ desktop_label() {
         kde) printf '%s\n' KDE ;;
         kde-mobile) printf '%s\n' 'KDE mobile' ;;
         gnome) printf '%s\n' GNOME ;;
+        phosh) printf '%s\n' Phosh ;;
         anland-next) printf '%s\n' 'Anland Next' ;;
         niri) printf '%s\n' Niri ;;
         hyprland) printf '%s\n' Hyprland ;;
@@ -128,6 +130,9 @@ desktop_target_supported() {
         gnome)
             case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
+        phosh)
+            case "$target" in Debian-13|Ubuntu-26) return 0 ;; *) return 1 ;; esac
+            ;;
         anland-next)
             case "$target" in
                 Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
@@ -169,6 +174,9 @@ desktop_backend_supported() {
                 Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
                 *) return 1 ;;
             esac
+            ;;
+        phosh:zygone-wayland)
+            case "$target" in Debian-13|Ubuntu-26) return 0 ;; *) return 1 ;; esac
             ;;
         anland-next:anland-wayland)
             case "$target" in

@@ -36,7 +36,7 @@ while getopts "i:v:K:L:B:P:C:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
     C) ENABLE_chrome="$OPTARG" ;; # Google Chrome
     u) USERNAME="$OPTARG" ;; 
     A) LEGACY_ANLAND_INPUT="$OPTARG" ;; # 兼容旧参数
-    *) echo "用法: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME> [-B <x11|anland-wayland|zygone-wayland>]" ; exit 1 ;;
+    *) echo "用法: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|Phosh> [-B <x11|anland-wayland|zygone-wayland>]" ; exit 1 ;;
   esac
 done
 
@@ -83,6 +83,9 @@ case "$ENABLE_systemd257" in
 esac
 
 case "$ENABLE_chrome" in true|false) ;; *) echo "错误：-C 只支持 true 或 false。" >&2; exit 1 ;; esac
+if [[ "$DISPLAY_BACKEND" == x11 && "$DESKTOP" == phosh ]]; then
+  DISPLAY_BACKEND="zygone-wayland"
+fi
 if [[ "$DISPLAY_BACKEND" == x11 && ( "$DESKTOP" == kde-mobile || "$DESKTOP" == gnome || "$DESKTOP" == anland-next || \
       "$DESKTOP" == niri || "$DESKTOP" == hyprland || "$DESKTOP" == mango || "$DESKTOP" == denial ) ]]; then
   DISPLAY_BACKEND="anland-wayland"

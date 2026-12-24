@@ -16,6 +16,7 @@ case "${DESKTOP:-}:${DISPLAY_BACKEND:-}" in
     kde-mobile:zygone-wayland) command_line="${zygone_prep}; exec startplasmamobile" ;;
     gnome:anland-wayland) command_line='exec gnome-session --session=gnome' ;;
     gnome:zygone-wayland) command_line="${zygone_prep}; exec gnome-session --session=gnome" ;;
+    phosh:zygone-wayland) command_line="${zygone_prep}; if [ -z \"\${DBUS_SESSION_BUS_ADDRESS:-}\" ] && [ -n \"\${XDG_RUNTIME_DIR:-}\" ] && [ -S \"\${XDG_RUNTIME_DIR}/bus\" ]; then export DBUS_SESSION_BUS_ADDRESS=\"unix:path=\${XDG_RUNTIME_DIR}/bus\"; fi; export WLR_BACKENDS=wayland GDMSESSION=phosh; exec /usr/bin/phosh-session" ;;
     # Anland Next 的会话本体就是包内的 anland-session（会话 D-Bus + wayland
     # 链接 + rootless Xwayland + mini-wm），不经过任何桌面环境。用 /usr/bin 下
     # 的系统路径，不依赖用户家目录里的副本；XDG_RUNTIME_DIR 由脚本自己算，

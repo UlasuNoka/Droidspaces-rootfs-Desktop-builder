@@ -165,7 +165,7 @@ EOF
                 chmod 0755 "$libdir/fcitx5-xwayland"
                 autostart_command=/usr/local/lib/droidspaces/fcitx5-xwayland
                 ;;
-            gnome)
+            gnome|phosh)
                 # GNOME's XSettings value has higher priority than settings.ini.
                 schemas=$rootfs/usr/share/glib-2.0/schemas
                 cat > "$schemas/90-droidspaces-fcitx5.gschema.override" <<'EOF'

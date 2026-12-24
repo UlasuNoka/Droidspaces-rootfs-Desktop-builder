@@ -12,6 +12,7 @@
 | KDE + Anland Wayland / Zygone | `startplasma-wayland` |
 | KDE Mobile + Anland Wayland / Zygone | `startplasmamobile` |
 | GNOME + Anland Wayland / Zygone | `gnome-session --session=gnome` |
+| Phosh + Zygone（Debian 13、Ubuntu 26） | `start-desktop-session` |
 | Anland Next | `/usr/bin/anland-session` |
 | Niri + Anland Wayland | `/usr/bin/niri-anland` |
 | Niri + Zygone（Fedora 43/44/45、Arch） | `start-desktop-session` |
@@ -54,6 +55,7 @@ Anland Wayland 支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。Fedora 
 `zygone-wayland` 显示后端直接运行发行版官方 ARM64 软件源中的原版 Wayland 桌面与合成器（不引入第三方 COPR/AUR，也无需安装 Anland 补丁包）：
 
 - `KDE`、`KDE mobile`、`GNOME`：支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。
+- `Phosh`：支持 Debian 13（`squeekboard`）与 Ubuntu 26（`phosh-osk-stevia`），仅支持 `zygone-wayland`。
 - `Niri`：支持 Fedora 43/44/45 和 Arch（官方源 `niri` + `xwayland-satellite` 及默认 `config.kdl`）。
 - `Hyprland`：支持 Arch（官方 `extra` 源 `hyprland` + `xdg-desktop-portal-hyprland` + `xorg-xwayland`）。
 - Debian 13 / Ubuntu 26 官方 apt 源不含 `niri`/`hyprland`，Fedora 43–45 官方源已无 `hyprland`，因此这些组合保持不支持。
@@ -68,9 +70,10 @@ Anland Wayland 支持 Debian 13、Ubuntu 26、Fedora 43/44/45 和 Arch。Fedora 
    如果手动配置容器，请确保添加该绑定挂载，并保持 Termux:X11 和 Anland 关闭。开机自启动时，`start-desktop-session` 会自动等待 `/run/zygone/wayland-0` 就绪并加载 `/run/zygone/env`。
 3. **音频**：镜像自动安装 `/etc/pipewire/pipewire.conf.d/zygone.conf`，通过 PipeWire `pipe-tunnel` 将音频直接输出到 `/run/zygone/speaker`，无需启用 PulseAudio。
 4. **返回 Android 与重新进入**：可通过 Zygone 菜单/手势随时返回 Android，桌面会话会在后台继续运行；需要切回桌面时，在宿主机执行 `zygone show`（或从 Zygone 入口重新打开）。
-5. **缩放与屏幕方向**：请在 Zygone 菜单中调整显示缩放比例；**不要**在 KDE/GNOME 桌面内部旋转屏幕方向，以免与宿主机方向同步冲突。
+5. **缩放与屏幕方向**：请在 Zygone 菜单中调整显示缩放比例；**不要**在 KDE/GNOME 桌面内部旋转屏幕方向，以免与宿主机方向同步冲突。对于 `Phosh`（`phoc`），建议将 Zygone 缩放保持在 `100%`，并通过 `/etc/phosh/phoc.ini`（默认 `[output:WL-1]` 下 `scale = 2`）或 `wlr-randr --output WL-1 --scale <N>` 调整缩放。
 6. **GNOME 运行模式**：GNOME 49/50（Ubuntu 26、Fedora 43/44/45、Arch）通过 systemd 用户级 drop-in 使用 `gnome-shell --devkit` 启动，并预加载 `mutter-devkit` 触控垫片（`/usr/local/lib/droidspaces/libmdk-touch-shim.so`）以同时保留触控、指针与键盘输入；Debian 13（GNOME 48）则通过 drop-in 使用 `gnome-shell --nested --wayland`。
-7. **容器内 Zygone 实时控制与双模式切换**：在容器内运行 `droidspaces-tui`（主菜单 `[2]` 进入 Zygone 控制、`[B]` 切换显示模式）或直接运行 `droidspaces-zygone`：
+7. **Phosh 运行模式**：通过 `WLR_BACKENDS=wayland` 与 `GDMSESSION=phosh` 启动 `/usr/bin/phosh-session`（开机直接解锁，并通过 GSettings override 关闭空闲自动锁屏）。若使用 Phosh 原生触控屏键盘（`squeekboard`/`phosh-osk-stevia`），建议保持 `enable_srf=false`。
+8. **容器内 Zygone 实时控制与双模式切换**：在容器内运行 `droidspaces-tui`（主菜单 `[2]` 进入 Zygone 控制、`[B]` 切换显示模式）或直接运行 `droidspaces-zygone`：
 
    ```bash
    droidspaces-zygone                  # 打开交互式控制、体检与维护菜单

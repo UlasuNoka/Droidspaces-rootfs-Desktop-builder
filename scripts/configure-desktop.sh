@@ -97,6 +97,16 @@ if [[ "$desktop" == gnome && "$backend" != anland-wayland && "$backend" != zygon
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
+if [[ "$desktop" == phosh ]]; then
+    if [[ "$backend" != zygone-wayland ]]; then
+        echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
+        exit 1
+    fi
+    if [[ ! "${ID:-}" =~ ^(debian|ubuntu)$ ]]; then
+        echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown})" >&2
+        exit 1
+    fi
+fi
 if [[ "$desktop" == anland-next && "$backend" != anland-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
