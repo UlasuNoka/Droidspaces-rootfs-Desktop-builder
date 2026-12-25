@@ -118,7 +118,7 @@ configure_session() {
     touch "$environment"
     sed -Ei '/^# BEGIN droidspaces-fcitx5$/,/^# END droidspaces-fcitx5$/d
         /^(XMODIFIERS=@im=fcitx5|GTK_IM_MODULE=fcitx5|QT_IM_MODULE=fcitx5|SDL_IM_MODULE=fcitx5|GLFW_IM_MODULE=fcitx)$/d' "$environment"
-    if [ "$backend" = anland-wayland ] || [ "$backend" = zygone-wayland ]; then
+    if [ "$desktop" != anland-next ] && { [ "$backend" = anland-wayland ] || [ "$backend" = zygone-wayland ]; }; then
         sed -i 's/^QT_QPA_PLATFORM=wayland$/QT_QPA_PLATFORM="wayland;xcb"/' "$environment"
     fi
     {
@@ -144,7 +144,7 @@ configure_session() {
         set_ini_default "$config/gtk-4.0/settings.ini" Settings gtk-im-module fcitx
 
         case "$desktop" in
-            kde|kde-mobile)
+            kde)
                 set_ini_default "$config/kwinrc" Wayland InputMethod /usr/share/applications/org.fcitx.Fcitx5.desktop
                 set_ini_default "$config/kwinrc" Wayland VirtualKeyboardEnabled true
                 # KWin starts Fcitx5 with its input-method socket. Attach XIM
@@ -165,14 +165,23 @@ EOF
                 chmod 0755 "$libdir/fcitx5-xwayland"
                 autostart_command=/usr/local/lib/droidspaces/fcitx5-xwayland
                 ;;
-            gnome|phosh)
+            kde-mobile)
+                # Preserve plasma-keyboard/maliit touch OSK instead of overriding kwinrc InputMethod.
+                ;;
+            gnome)
                 # GNOME's XSettings value has higher priority than settings.ini.
                 schemas=$rootfs/usr/share/glib-2.0/schemas
+                install -d -m 0755 "$schemas"
                 cat > "$schemas/90-droidspaces-fcitx5.gschema.override" <<'EOF'
 [org.gnome.desktop.interface]
 gtk-im-module='fcitx'
 EOF
-                glib-compile-schemas "$schemas"
+                if command -v glib-compile-schemas >/dev/null 2>&1; then
+                    glib-compile-schemas "$schemas"
+                fi
+                ;;
+            phosh)
+                # Skip gtk-im-module='fcitx' gschema override so Stevia/Squeekboard touch OSK keeps working.
                 ;;
             niri)
                 defaults=/usr/local/share/droidspaces/niri/default-config.kdl

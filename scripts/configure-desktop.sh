@@ -79,14 +79,18 @@ EOF
 [[ "$desktop" =~ ^(none|[a-z][a-z0-9-]*)$ ]] || { echo "无效的桌面：$desktop" >&2; exit 1; }
 case "$backend" in x11|anland-wayland|zygone-wayland) ;; *) echo "无效的显示后端：$backend" >&2; exit 1 ;; esac
 case "$autostart" in true|false) ;; *) echo "无效的桌面自启动值：$autostart" >&2; exit 1 ;; esac
-[[ -n "$username" ]] || { echo "必须指定桌面用户名" >&2; exit 1; }
+[[ "$username" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]] || { echo "Invalid desktop username: $username" >&2; exit 1; }
 
 if [[ "$desktop" == none && "$backend" != x11 ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
-if [[ "$desktop" == kde && "$backend" == x11 && "$ID" =~ ^(arch|archarm|archlinux)$ ]]; then
+if [[ "$desktop" == kde && "$backend" == x11 && "${ID:-}" =~ ^(arch|archarm|archlinux)$ ]]; then
     echo "Arch Linux 不支持 KDE X11；请使用 Anland Wayland 或 Zygone。" >&2
+    exit 1
+fi
+if [[ "$desktop" == kde && "$backend" == x11 && "${ID:-}" == fedora && "${VERSION_ID:-}" == 45 ]]; then
+    echo "Fedora 45 does not support KDE X11; use Anland Wayland or Zygone." >&2
     exit 1
 fi
 if [[ "$desktop" == kde-mobile && "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
@@ -184,9 +188,10 @@ if [[ "$desktop" == none ]]; then
 fi
 
 if [[ "$autostart" == true ]]; then
-    install -Dm0644 "$templates/desktop-session.service" \
-        "$rootfs/etc/systemd/system/desktop-session.service"
-    install -d -m 0755 "$rootfs/etc/systemd/system/multi-user.target.wants"
+    install -d -m 0755 "$rootfs/etc/systemd/system" "$rootfs/etc/systemd/system/multi-user.target.wants"
+    sed "s/__DROIDSPACES_USER__/${username}/g" "$templates/desktop-session.service" \
+        > "$rootfs/etc/systemd/system/desktop-session.service"
+    chmod 0644 "$rootfs/etc/systemd/system/desktop-session.service"
     ln -sfn /etc/systemd/system/desktop-session.service \
         "$rootfs/etc/systemd/system/multi-user.target.wants/desktop-session.service"
 fi

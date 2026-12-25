@@ -40,14 +40,32 @@ void ei_seat_unbind_capabilities(void *seat, ...) {
      * Keep touch, pointer, and keyboard simultaneously bound in mutter-devkit
      * under Zygone instead of letting it unbind EI_DEVICE_CAP_TOUCH.
      */
-    if (n == 1 && caps[0] == EI_DEVICE_CAP_TOUCH &&
-        program_invocation_short_name != NULL &&
+    if (program_invocation_short_name != NULL &&
         strcmp(program_invocation_short_name, "mutter-devkit") == 0) {
-        ei_seat_caps_fn real_bind = resolve_next_symbol("ei_seat_bind_capabilities");
-        if (real_bind != NULL) {
-            real_bind(seat, EI_DEVICE_CAP_TOUCH, (void *)0);
+        int filtered[MAX_CAPS];
+        size_t out_n = 0;
+        int saw_touch = 0;
+
+        for (size_t i = 0; i < n; i++) {
+            if (caps[i] == EI_DEVICE_CAP_TOUCH) {
+                saw_touch = 1;
+            } else {
+                filtered[out_n++] = caps[i];
+            }
         }
-        return;
+        if (saw_touch) {
+            ei_seat_caps_fn real_bind = resolve_next_symbol("ei_seat_bind_capabilities");
+            if (real_bind != NULL) {
+                real_bind(seat, EI_DEVICE_CAP_TOUCH, (void *)0);
+            }
+            if (out_n == 0) {
+                return;
+            }
+            for (size_t i = 0; i < out_n; i++) {
+                caps[i] = filtered[i];
+            }
+            n = out_n;
+        }
     }
 
     ei_seat_caps_fn real_unbind = resolve_next_symbol("ei_seat_unbind_capabilities");

@@ -1,12 +1,12 @@
 [Unit]
 Description=Start Droidspaces Desktop Session
-After=network.target display-manager.service
+After=network.target systemd-user-sessions.service dbus.service systemd-logind.service
 StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
 Type=simple
-User=1000
+User=__DROIDSPACES_USER__
 PAMName=login
 EnvironmentFile=-/etc/environment
 ExecStart=/usr/local/bin/start-desktop-session

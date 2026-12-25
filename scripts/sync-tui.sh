@@ -332,6 +332,9 @@ main() {
         printf 'Verified %s TUI scripts and libraries at %s (revision %s)\n' "${#ASSETS[@]}" "$OUTPUT" "$REVISION"
         return
     fi
+    if [[ -e "$OUTPUT" ]]; then
+        check_directory_entries "$OUTPUT"
+    fi
     if [[ "$SOURCE" == git ]]; then
         require_commands git
         [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || argument_error "invalid git repository: $REPOSITORY"

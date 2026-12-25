@@ -97,7 +97,8 @@ RUN ln -sf /usr/sbin/iptables-legacy /usr/sbin/iptables && \
     ln -sf /usr/sbin/ip6tables-legacy-save /usr/sbin/ip6tables-save && \
     ln -sf /usr/sbin/ip6tables-legacy-restore /usr/sbin/ip6tables-restore
 
-RUN TZ_TARGET="${TIMEZONE_ARG:-Europe/Kyiv}" && \
+RUN --mount=type=secret,id=user_password,required=false \
+    TZ_TARGET="${TIMEZONE_ARG:-Europe/Kyiv}" && \
     if [ ! -f "/usr/share/zoneinfo/${TZ_TARGET}" ]; then TZ_TARGET="UTC"; fi && \
     ln -sf "/usr/share/zoneinfo/${TZ_TARGET}" /etc/localtime && \
     echo "${TZ_TARGET}" > /etc/timezone && \
@@ -106,7 +107,15 @@ RUN TZ_TARGET="${TIMEZONE_ARG:-Europe/Kyiv}" && \
     mkdir -p /var/run/sshd && \
     sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin no/' /etc/ssh/sshd_config && \
     sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
-    useradd -m -s /bin/bash ${USERNAME} && echo "${USERNAME}:1234" | chpasswd
+    useradd -m -s /bin/bash ${USERNAME} && \
+    USER_PASS="1234" && \
+    if [ -s /run/secrets/user_password ]; then \
+        USER_PASS="$(tr -d '\r\n' < /run/secrets/user_password)"; \
+        [ -n "$USER_PASS" ] || USER_PASS="1234"; \
+    fi && \
+    printf '%s:%s\n' "${USERNAME}" "${USER_PASS}" | chpasswd && \
+    unset USER_PASS && \
+    systemctl enable sshd
 
 # Optionally install Droidspaces USB Manager
 RUN if [ "$ENABLE_usb_manager_ARG" = "true" ] && [ "$DESKTOP" != "none" ]; then \
@@ -161,7 +170,7 @@ RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
 
 # 安装并配置原生 ARM64 Google Chrome；可用 -C false 跳过。
 RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
-        /usr/local/sbin/configure-chrome "$DESKTOP" "$DISPLAY_BACKEND"; \
+        /usr/local/sbin/configure-chrome "$DESKTOP" "$DISPLAY_BACKEND" "$USERNAME"; \
     else \
         echo "--> [跳过] 未启用 Google Chrome"; \
     fi
@@ -204,16 +213,24 @@ usermod -a -G aid_inet,aid_net_raw,input,video,tty,wheel,droidspaces-gpu ${USERN
 
 # --- PipeWire 实时调度权限：修复 Plasma/KWin 反复重启 ---
 getent group pipewire >/dev/null || groupadd -r pipewire
-usermod -a -G pipewire ${USERNAME} || true
 mkdir -p /etc/systemd/system.conf.d /etc/systemd/user.conf.d
 printf '[Manager]\nDefaultLimitRTPRIO=70\nDefaultLimitNICE=-19\nDefaultLimitRTTIME=infinity\n' \
     > /etc/systemd/system.conf.d/50-pipewire-rt.conf
 cp /etc/systemd/system.conf.d/50-pipewire-rt.conf /etc/systemd/user.conf.d/50-pipewire-rt.conf
 
+for grp in systemd-journal adm render shadow pipewire docker; do
+    if getent group "$grp" >/dev/null; then
+        usermod -a -G "$grp" "${USERNAME}" || true
+    fi
+done
+if [ "$ENABLE_docker_ARG" = "true" ]; then
+    systemctl enable docker.service >/dev/null 2>&1 || true
+fi
+
 # 确保未来通过 useradd 创建的新用户也会进入附加组 (Fedora 通过 /etc/default/useradd 处理)
 if [ -f /etc/default/useradd ]; then
     sed -i '/^GROUPS=/d' /etc/default/useradd
-    echo 'GROUPS="aid_inet,aid_net_raw,input,video,tty"' >> /etc/default/useradd
+    echo 'GROUPS="aid_inet,aid_net_raw,input,video,tty,droidspaces-gpu,systemd-journal"' >> /etc/default/useradd
 fi
 
 # --- 2. 针对 Systemd 的特定修复 ---
@@ -353,8 +370,8 @@ COPY scripts/binfmt/qemu-binfmt-register.service /etc/systemd/system/
 RUN if [ "$ENABLE_binfmt_ARG" = "true" ]; then \
         chmod +x /usr/local/bin/qemu-binfmt-register.sh && \
         chmod 644 /etc/systemd/system/qemu-binfmt-register.service && \
-        mkdir -p /etc/systemd/system/multi-user.target.wants && \
-        ln -sf /etc/systemd/system/qemu-binfmt-register.service /etc/systemd/system/multi-user.target.wants/qemu-binfmt-register.service && \
+        mkdir -p /etc/systemd/system/sysinit.target.wants && \
+        ln -sf /etc/systemd/system/qemu-binfmt-register.service /etc/systemd/system/sysinit.target.wants/qemu-binfmt-register.service && \
         dnf install -y --setopt=install_weak_deps=False qemu-user-static; \
     else \
         rm -f /usr/local/bin/qemu-binfmt-register.sh /etc/systemd/system/qemu-binfmt-register.service; \

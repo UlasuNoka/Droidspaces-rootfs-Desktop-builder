@@ -134,7 +134,8 @@ RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
     fi
 
 # 配置 Locale 与 SSH
-RUN printf '%s\n' 'en_US.UTF-8 UTF-8' 'uk_UA.UTF-8 UTF-8' > /etc/locale.gen && \
+RUN --mount=type=secret,id=user_password,required=false \
+    printf '%s\n' 'en_US.UTF-8 UTF-8' 'uk_UA.UTF-8 UTF-8' > /etc/locale.gen && \
     if [ "$LOCALE_ARG" = "zh_CN.UTF-8" ] || [ "$ENABLE_zh_tz_ARG" = "true" ]; then \
         echo "zh_CN.UTF-8 UTF-8" >> /etc/locale.gen; \
     fi && \
@@ -151,7 +152,14 @@ RUN printf '%s\n' 'en_US.UTF-8 UTF-8' 'uk_UA.UTF-8 UTF-8' > /etc/locale.gen && \
     sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
     # 如果容器内存在默认的 alarm 或 arch 用户，则清理
     (userdel -r alarm 2>/dev/null || true) && \
-    useradd -m -s /bin/bash ${USERNAME} && echo "${USERNAME}:1234" | chpasswd && \
+    useradd -m -s /bin/bash ${USERNAME} && \
+    USER_PASS="1234" && \
+    if [ -s /run/secrets/user_password ]; then \
+        USER_PASS="$(tr -d '\r\n' < /run/secrets/user_password)"; \
+        [ -n "$USER_PASS" ] || USER_PASS="1234"; \
+    fi && \
+    printf '%s:%s\n' "${USERNAME}" "${USER_PASS}" | chpasswd && \
+    unset USER_PASS && \
     systemctl enable sshd
 
 # Optionally install Droidspaces USB Manager
@@ -215,7 +223,7 @@ RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
 
 # 安装并配置原生 ARM64 Google Chrome；可用 -C false 跳过。
 RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
-        /usr/local/sbin/configure-chrome "$DESKTOP" "$DISPLAY_BACKEND"; \
+        /usr/local/sbin/configure-chrome "$DESKTOP" "$DISPLAY_BACKEND" "$USERNAME"; \
     else \
         echo "--> [跳过] 未启用 Google Chrome"; \
     fi
@@ -256,6 +264,22 @@ getent group droidspaces-gpu >/dev/null || groupadd -g 786 -r droidspaces-gpu
 # 为 root 用户赋予访问 Android 硬件及网络的权限组
 usermod -a -G aid_inet,aid_net_raw,input,video,tty,droidspaces-gpu root || true
 usermod -a -G aid_inet,aid_net_raw,input,video,tty,wheel,droidspaces-gpu ${USERNAME} || true
+
+# --- PipeWire realtime scheduling limits ---
+getent group pipewire >/dev/null || groupadd -r pipewire
+mkdir -p /etc/systemd/system.conf.d /etc/systemd/user.conf.d
+printf '[Manager]\nDefaultLimitRTPRIO=70\nDefaultLimitNICE=-19\nDefaultLimitRTTIME=infinity\n' \
+    > /etc/systemd/system.conf.d/50-pipewire-rt.conf
+cp /etc/systemd/system.conf.d/50-pipewire-rt.conf /etc/systemd/user.conf.d/50-pipewire-rt.conf
+
+for grp in systemd-journal adm render shadow pipewire docker; do
+    if getent group "$grp" >/dev/null; then
+        usermod -a -G "$grp" "${USERNAME}" || true
+    fi
+done
+if [ "$ENABLE_docker_ARG" = "true" ]; then
+    systemctl enable docker.service >/dev/null 2>&1 || true
+fi
 
 # 确保 Arch 赋予 sudo 权限给 wheel 组
 sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
@@ -367,8 +391,8 @@ COPY scripts/binfmt/qemu-binfmt-register.service /etc/systemd/system/
 RUN if [ "$ENABLE_binfmt_ARG" = "true" ]; then \
         chmod +x /usr/local/bin/qemu-binfmt-register.sh && \
         chmod 644 /etc/systemd/system/qemu-binfmt-register.service && \
-        mkdir -p /etc/systemd/system/multi-user.target.wants && \
-        ln -sf /etc/systemd/system/qemu-binfmt-register.service /etc/systemd/system/multi-user.target.wants/qemu-binfmt-register.service && \
+        mkdir -p /etc/systemd/system/sysinit.target.wants && \
+        ln -sf /etc/systemd/system/qemu-binfmt-register.service /etc/systemd/system/sysinit.target.wants/qemu-binfmt-register.service && \
         pacman -S --noconfirm --needed qemu-user qemu-user-binfmt && \
         rm -rf /var/cache/pacman/pkg/* /var/lib/pacman/sync/* ; \
     else \

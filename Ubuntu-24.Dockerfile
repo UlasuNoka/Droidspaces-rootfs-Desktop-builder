@@ -103,7 +103,8 @@ RUN apt-get update && \
 RUN update-alternatives --set iptables /usr/sbin/iptables-legacy && \
     update-alternatives --set ip6tables /usr/sbin/ip6tables-legacy
 
-RUN sed -i '/en_US.UTF-8/s/^# //;/uk_UA.UTF-8/s/^# //' /etc/locale.gen && \
+RUN --mount=type=secret,id=user_password,required=false \
+    sed -i '/en_US.UTF-8/s/^# //;/uk_UA.UTF-8/s/^# //' /etc/locale.gen && \
     if [ "$LOCALE_ARG" = "zh_CN.UTF-8" ] || [ "$ENABLE_zh_tz_ARG" = "true" ]; then \
         sed -i '/zh_CN.UTF-8/s/^# //' /etc/locale.gen; \
     fi && \
@@ -121,7 +122,14 @@ RUN sed -i '/en_US.UTF-8/s/^# //;/uk_UA.UTF-8/s/^# //' /etc/locale.gen && \
     # Ubuntu 默认用户是 ubuntu，删除它避免冲突
     (deluser --remove-home ubuntu || true) && \
     # 创建自定义用户并直接加入 shadow 组，确保锁屏验证权限
-    useradd -m -s /bin/bash -G shadow ${USERNAME} && echo "${USERNAME}:1234" | chpasswd && \
+    useradd -m -s /bin/bash -G shadow ${USERNAME} && \
+    USER_PASS="1234" && \
+    if [ -s /run/secrets/user_password ]; then \
+        USER_PASS="$(tr -d '\r\n' < /run/secrets/user_password)"; \
+        [ -n "$USER_PASS" ] || USER_PASS="1234"; \
+    fi && \
+    printf '%s:%s\n' "${USERNAME}" "${USER_PASS}" | chpasswd && \
+    unset USER_PASS && \
     systemctl enable ssh
 
 # Optionally install Droidspaces USB Manager
@@ -165,7 +173,7 @@ RUN if [ "$ENABLE_mesa_ARG" = "true" ]; then \
 
 # 安装并配置原生 ARM64 Google Chrome；可用 -C false 跳过。
 RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
-        /usr/local/sbin/configure-chrome "$DESKTOP" "$DISPLAY_BACKEND"; \
+        /usr/local/sbin/configure-chrome "$DESKTOP" "$DISPLAY_BACKEND" "$USERNAME"; \
     else \
         echo "--> [跳过] 未启用 Google Chrome"; \
     fi
@@ -201,6 +209,22 @@ getent group droidspaces-gpu >/dev/null || groupadd -g 786 -r droidspaces-gpu
 usermod -a -G aid_inet,aid_net_raw,input,video,tty,droidspaces-gpu root || true
 usermod -a -G aid_inet,aid_net_raw,input,video,tty,sudo,droidspaces-gpu ${USERNAME} || true
 
+# --- PipeWire realtime scheduling limits ---
+getent group pipewire >/dev/null || groupadd -r pipewire
+mkdir -p /etc/systemd/system.conf.d /etc/systemd/user.conf.d
+printf '[Manager]\nDefaultLimitRTPRIO=70\nDefaultLimitNICE=-19\nDefaultLimitRTTIME=infinity\n' \
+    > /etc/systemd/system.conf.d/50-pipewire-rt.conf
+cp /etc/systemd/system.conf.d/50-pipewire-rt.conf /etc/systemd/user.conf.d/50-pipewire-rt.conf
+
+for grp in systemd-journal adm render shadow pipewire docker; do
+    if getent group "$grp" >/dev/null; then
+        usermod -a -G "$grp" "${USERNAME}" || true
+    fi
+done
+if [ "$ENABLE_docker_ARG" = "true" ]; then
+    systemctl enable docker.service >/dev/null 2>&1 || true
+fi
+
 # 将 _apt 的主用户组改为 aid_inet，确保 apt 包管理器在 Android 环境下可以正常联网
 grep -q '^_apt:' /etc/passwd && usermod -g aid_inet _apt || true
 
@@ -208,7 +232,7 @@ grep -q '^_apt:' /etc/passwd && usermod -g aid_inet _apt || true
 if [ -f /etc/adduser.conf ]; then
     sed -i '/^EXTRA_GROUPS=/d; /^ADD_EXTRA_GROUPS=/d' /etc/adduser.conf
     echo 'ADD_EXTRA_GROUPS=1' >> /etc/adduser.conf
-    echo 'EXTRA_GROUPS="aid_inet aid_net_raw input video tty"' >> /etc/adduser.conf
+    echo 'EXTRA_GROUPS="aid_inet aid_net_raw input video tty droidspaces-gpu systemd-journal"' >> /etc/adduser.conf
 fi
 
 # --- 2. 针对 Systemd 的特定修复 ---
@@ -323,8 +347,8 @@ COPY scripts/binfmt/qemu-binfmt-register.service /etc/systemd/system/
 RUN if [ "$ENABLE_binfmt_ARG" = "true" ]; then \
         chmod +x /usr/local/bin/qemu-binfmt-register.sh && \
         chmod 644 /etc/systemd/system/qemu-binfmt-register.service && \
-        mkdir -p /etc/systemd/system/multi-user.target.wants && \
-        ln -sf /etc/systemd/system/qemu-binfmt-register.service /etc/systemd/system/multi-user.target.wants/qemu-binfmt-register.service && \
+        mkdir -p /etc/systemd/system/sysinit.target.wants && \
+        ln -sf /etc/systemd/system/qemu-binfmt-register.service /etc/systemd/system/sysinit.target.wants/qemu-binfmt-register.service && \
         (apt-get purge -y qemu-* binfmt-support || true) && \
         apt-get autoremove -y && \
         apt-get autoclean && \

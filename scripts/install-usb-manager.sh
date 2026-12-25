@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly UPSTREAM_ARCHIVE_URL="https://github.com/Yizhou147/Droidspaces-USB-Manager/archive/refs/heads/main.tar.gz"
+readonly UPSTREAM_ARCHIVE_URL="https://github.com/Yizhou147/Droidspaces-USB-Manager/archive/ce0930abaab3fb71cf547fa60cfe82c170b4ec6f.tar.gz"
 readonly INSTALL_DIR="/usr/share/usb-manager"
 readonly SUDOERS_FILE="/etc/sudoers.d/droidspaces-usb-manager"
 readonly SYSTEMD257_STATE="/etc/droidspaces-systemd257"
@@ -104,7 +104,7 @@ detect_target() {
     case "$ID" in
         debian|ubuntu) PACKAGE_FAMILY="apt" ;;
         fedora) PACKAGE_FAMILY="dnf" ;;
-        arch|archarm) PACKAGE_FAMILY="pacman" ;;
+        arch|archarm|archlinux) PACKAGE_FAMILY="pacman" ;;
         *)
             case " ${ID_LIKE:-} " in
                 *" debian "*|*" ubuntu "*) PACKAGE_FAMILY="apt" ;;
@@ -175,7 +175,7 @@ install_pacman_dependencies() {
         packages+=(systemd)
     fi
 
-    pacman -Syu --noconfirm --needed "${packages[@]}"
+    pacman -S --noconfirm --needed "${packages[@]}"
 }
 
 install_dependencies() {
@@ -282,8 +282,14 @@ install_program() {
     
     # 安装自带图标
     if [[ -d "$SOURCE_DIR/icons" ]]; then
+        local -a svgs=()
         install -d -m 0755 "$INSTALL_DIR/icons"
-        install -m 0644 "$SOURCE_DIR/icons/"*.svg "$INSTALL_DIR/icons/"
+        shopt -s nullglob
+        svgs=("$SOURCE_DIR/icons/"*.svg)
+        shopt -u nullglob
+        if (( ${#svgs[@]} > 0 )); then
+            install -m 0644 "${svgs[@]}" "$INSTALL_DIR/icons/"
+        fi
         if [[ -f "$SOURCE_DIR/icons/LICENSE" ]]; then
             install -m 0644 "$SOURCE_DIR/icons/LICENSE" "$INSTALL_DIR/icons/LICENSE"
         fi
@@ -380,15 +386,41 @@ configure_permissions() {
     # 普通用户加入该组后可直接读写挂载点，无需走 pkexec 认证。
     if command -v groupadd >/dev/null 2>&1; then
         groupadd -g 1023 ntfsusb 2>/dev/null || true
-        usermod -a -G 1023 "${TARGET_USER}" 2>/dev/null || true
+        usermod -a -G ntfsusb "${TARGET_USER}" 2>/dev/null || true
         log "已将用户 ${TARGET_USER} 加入 ntfsusb 组。" \
             "User ${TARGET_USER} has been added to the ntfsusb group."
     fi
 
     cat > "$sudoers_tmp" <<EOF
-# Droidspaces USB Manager：创建设备节点并挂载可移动介质
-# blkid 同时授权 /usr/bin 与 /usr/sbin 两种布局（不同发行版/版本位置不同）
-Cmnd_Alias DROIDSPACES_USB_MANAGER = /usr/bin/mount *, /usr/bin/umount *, /usr/bin/mknod *, /usr/bin/chmod *, /usr/bin/mkdir -p /dev/bus/usb/*, /usr/bin/blkid *, /usr/sbin/blkid *, /usr/bin/bash ${INSTALL_DIR}/usb-passthrough.sh
+# Droidspaces USB Manager: scoped device-node creation and removable media mounting
+Cmnd_Alias DROIDSPACES_USB_MANAGER = \\
+    /usr/bin/mount /dev/sd[a-z]* /mnt/usb-storage*, \\
+    /usr/bin/mount -t * /dev/sd[a-z]* /mnt/usb-storage*, \\
+    /usr/bin/mount -o * /dev/sd[a-z]* /mnt/usb-storage*, \\
+    /usr/bin/umount /mnt/usb-storage*, \\
+    /usr/bin/umount -l /mnt/usb-storage*, \\
+    /usr/bin/umount -f /mnt/usb-storage*, \\
+    /usr/bin/umount /dev/sd[a-z]*, \\
+    /usr/bin/mknod /dev/sd[a-z]* b *, \\
+    /usr/bin/mknod /dev/bus/usb/* c *, \\
+    /usr/bin/chmod [0-7][0-7][0-7] /dev/sd[a-z]*, \\
+    /usr/bin/chmod [0-7][0-7][0-7] /dev/bus/usb/*, \\
+    /usr/bin/chmod [0-7][0-7][0-7] /mnt/usb-storage*, \\
+    /usr/bin/chmod [0-7][0-7][0-7][0-7] /dev/sd[a-z]*, \\
+    /usr/bin/chmod [0-7][0-7][0-7][0-7] /dev/bus/usb/*, \\
+    /usr/bin/chmod [0-7][0-7][0-7][0-7] /mnt/usb-storage*, \\
+    /usr/bin/mkdir -p /dev/bus/usb/*, \\
+    /usr/bin/mkdir -p /mnt/usb-storage*, \\
+    /usr/bin/rm -f /dev/sd[a-z]*, \\
+    /usr/bin/rm -f /dev/bus/usb/*, \\
+    /usr/bin/blkid /dev/sd[a-z]*, \\
+    /usr/bin/blkid -* /dev/sd[a-z]*, \\
+    /usr/sbin/blkid /dev/sd[a-z]*, \\
+    /usr/sbin/blkid -* /dev/sd[a-z]*, \\
+    /usr/bin/udevadm * /dev/sd[a-z]*, \\
+    /usr/bin/udevadm * /sys/devices/*, \\
+    /usr/bin/bash ${INSTALL_DIR}/usb-passthrough.sh, \\
+    /usr/bin/bash ${INSTALL_DIR}/usb-passthrough.sh *
 ${TARGET_USER} ALL=(root) NOPASSWD: DROIDSPACES_USB_MANAGER
 EOF
 

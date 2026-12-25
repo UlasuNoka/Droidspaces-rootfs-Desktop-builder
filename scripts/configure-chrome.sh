@@ -396,14 +396,27 @@ cat > "$temporary_wrapper" <<'CHROME_LAUNCHER'
 # One Chrome entrypoint for menus and CLI. No Python or global Mesa changes.
 set -euo pipefail
 CHROME_LAUNCHER
-input_method=
+srf_enabled=false
 if [[ "${ENABLE_srf_ARG:-false}" == true ]]; then
+    srf_enabled=true
+fi
+input_method=
+if [[ "$srf_enabled" == true ]]; then
     case "$desktop" in
         anland-next) input_method=gtk ;;
         *)           input_method=wayland ;;
     esac
+else
+    case "$desktop" in
+        anland-next) ;;
+        *)           input_method=wayland ;;
+    esac
 fi
-printf 'input_method=%q\n' "$input_method" >> "$temporary_wrapper"
+mesa_enabled=true
+if [[ "${ENABLE_mesa_ARG:-true}" == false ]]; then
+    mesa_enabled=false
+fi
+printf 'srf_enabled=%q\ninput_method=%q\nmesa_enabled=%q\n' "$srf_enabled" "$input_method" "$mesa_enabled" >> "$temporary_wrapper"
 cat >> "$temporary_wrapper" <<'CHROME_LAUNCHER'
 
 enabled_keys=(AcceleratedVideoDecoder AcceleratedVideoDecodeLinuxGL AcceleratedVideoEncoder)
@@ -495,7 +508,9 @@ if ! supplied --ozone-platform && ! supplied --ozone-platform-hint; then
 fi
 if [[ -n "$input_method" ]]; then
     if [[ "${ozone_platform:-$ozone_hint}" == x11 ]]; then
-        export GTK_IM_MODULE="${GTK_IM_MODULE:-fcitx}"
+        if [[ "$srf_enabled" == true ]]; then
+            export GTK_IM_MODULE="${GTK_IM_MODULE:-fcitx}"
+        fi
     elif ! supplied --disable-wayland-ime && ! supplied --gtk-version; then
         if [[ "$input_method" == gtk ]] && ! supplied --enable-wayland-ime && ! supplied --wayland-text-input-version; then
             export GTK_IM_MODULE="${GTK_IM_MODULE:-fcitx}"
@@ -512,7 +527,7 @@ fi
 if ! supplied --ignore-gpu-blocklist; then
     defaults+=(--ignore-gpu-blocklist)
 fi
-if [[ ${DMD_VULKAN:-on} != off ]] && ! supplied --use-angle && ! supplied --use-gl; then
+if [[ "$mesa_enabled" == true && ${DMD_VULKAN:-on} != off ]] && ! supplied --use-angle && ! supplied --use-gl; then
     defaults+=(--use-angle=vulkan)
 fi
 if ! supplied --gmb-readback-from-texture-disabled-for-debugging; then
@@ -541,7 +556,9 @@ for value in "${disabled_values[@]}"; do
 done
 [[ -z $disabled_list ]] || defaults+=("--disable-features=$disabled_list")
 
-export MESA_LOADER_DRIVER_OVERRIDE=msm
+if [[ "$mesa_enabled" == true ]]; then
+    export MESA_LOADER_DRIVER_OVERRIDE="${DMD_CHROME_MESA_OVERRIDE:-msm}"
+fi
 compat=${DMD_GBM_COMPAT_DIR-/usr/local/lib/droidspaces-gbm}
 if [[ $compat == /* && $compat != *:* && -r "$compat/libgbm.so.1" ]]; then
     library_path=$compat
@@ -577,7 +594,10 @@ fi
 
 # A shell-quoted preview is diagnostic only; it never executes the target.
 if [[ ${DMD_CHROME_LAUNCH_DRY_RUN:-} == 1 ]]; then
-    printf 'exec env MESA_LOADER_DRIVER_OVERRIDE=%q' "$MESA_LOADER_DRIVER_OVERRIDE"
+    printf 'exec env'
+    if [[ -v MESA_LOADER_DRIVER_OVERRIDE ]]; then
+        printf ' MESA_LOADER_DRIVER_OVERRIDE=%q' "$MESA_LOADER_DRIVER_OVERRIDE"
+    fi
     if [[ ${LD_LIBRARY_PATH+x} ]]; then
         printf ' LD_LIBRARY_PATH=%q' "$LD_LIBRARY_PATH"
     fi

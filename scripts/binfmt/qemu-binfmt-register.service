@@ -10,4 +10,4 @@ RemainAfterExit=yes
 ExecStart=/usr/local/bin/qemu-binfmt-register.sh
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=sysinit.target

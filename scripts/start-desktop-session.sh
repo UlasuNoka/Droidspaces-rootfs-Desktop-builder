@@ -5,7 +5,7 @@ config="${DROIDSPACES_DESKTOP_CONFIG:-/etc/droidspaces-desktop.conf}"
 [[ -r "$config" ]] || { echo "缺少桌面配置文件：$config" >&2; exit 1; }
 source "$config"
 
-zygone_prep='while [ ! -S /run/zygone/wayland-0 ]; do sleep 0.5; done; set -a; [ -r /run/droidspaces.env ] && . /run/droidspaces.env; [ -r /run/zygone/env ] && . /run/zygone/env; set +a; export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-/run/zygone/wayland-0}"; unset ANLAND ANLAND_SOCKET ANLAND_DRM_DEVICE ANLAND_SKIP_IMPLICIT_SYNC_WAIT'
+zygone_prep='while [ ! -S /run/zygone/wayland-0 ]; do sleep 0.5; done; set -a; [ -r /run/droidspaces.env ] && . /run/droidspaces.env; [ -r /run/zygone/env ] && . /run/zygone/env; set +a; if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "${XDG_RUNTIME_DIR}/bus" ]; then export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"; fi; export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-/run/zygone/wayland-0}"; unset ANLAND ANLAND_SOCKET ANLAND_DRM_DEVICE ANLAND_SKIP_IMPLICIT_SYNC_WAIT ANLAND_PRESENT_BACKEND ANLAND_RUNTIME_DIR XWAYLAND_GBM_DEVICE GNOME_WAYLAND_DISPLAY'
 
 case "${DESKTOP:-}:${DISPLAY_BACKEND:-}" in
     none:x11) command_line='exit 0' ;;
@@ -16,7 +16,7 @@ case "${DESKTOP:-}:${DISPLAY_BACKEND:-}" in
     kde-mobile:zygone-wayland) command_line="${zygone_prep}; exec startplasmamobile" ;;
     gnome:anland-wayland) command_line='exec gnome-session --session=gnome' ;;
     gnome:zygone-wayland) command_line="${zygone_prep}; exec gnome-session --session=gnome" ;;
-    phosh:zygone-wayland) command_line="${zygone_prep}; if [ -z \"\${DBUS_SESSION_BUS_ADDRESS:-}\" ] && [ -n \"\${XDG_RUNTIME_DIR:-}\" ] && [ -S \"\${XDG_RUNTIME_DIR}/bus\" ]; then export DBUS_SESSION_BUS_ADDRESS=\"unix:path=\${XDG_RUNTIME_DIR}/bus\"; fi; export WLR_BACKENDS=wayland GDMSESSION=phosh; exec /usr/bin/phosh-session" ;;
+    phosh:zygone-wayland) command_line="${zygone_prep}; export WLR_BACKENDS=wayland GDMSESSION=phosh; exec /usr/bin/phosh-session" ;;
     # Anland Next 的会话本体就是包内的 anland-session（会话 D-Bus + wayland
     # 链接 + rootless Xwayland + mini-wm），不经过任何桌面环境。用 /usr/bin 下
     # 的系统路径，不依赖用户家目录里的副本；XDG_RUNTIME_DIR 由脚本自己算，
