@@ -9,17 +9,18 @@ configure_zygone_runtime() {
     local phoc_ini="${phoc_dir}/phoc.ini"
     local schemas_dir="${root}/usr/share/glib-2.0/schemas"
     local override_file="${schemas_dir}/90-droidspaces-phosh.gschema.override"
+    local scale="${PHOC_SCALE_ARG:-${PHOC_SCALE:-2.5}}"
 
     install -d -m 0755 "$phoc_dir"
-    cat > "$phoc_ini" <<'EOF'
+    cat > "$phoc_ini" <<EOF
 # Droidspaces Zygone Wayland configuration for Phosh (phoc)
 # Avoids upstream /usr/share/phosh/phoc.ini forcing 360x720 on WL-1.
-# Adjust scale (e.g. 2, 2.5, 3) here or live-test via: wlr-randr --output WL-1 --scale 2
+# Adjust scale (e.g. 2, 2.5, 3) here or live-test via: wlr-randr --output WL-1 --scale ${scale}
 [core]
 xwayland=true
 
 [output:WL-1]
-scale = 2
+scale = ${scale}
 EOF
     chmod 0644 "$phoc_ini"
 
@@ -76,10 +77,14 @@ mask_systemd_units() {
     done
 }
 
+need_zh_packs() {
+    [[ "${ENABLE_zh_tz_ARG:-false}" == true || "${LOCALE_ARG:-}" == zh_* ]]
+}
+
 install_apt() {
     local -a packages=(
         dbus-x11 dbus-user-session
-        fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+        fonts-noto-core fonts-noto-color-emoji
         phosh phoc phosh-mobile-tweaks phosh-plugins
         gnome-session-bin gnome-session-common gnome-settings-daemon gnome-control-center
         feedbackd grim slurp wlr-randr wl-clipboard
@@ -87,11 +92,14 @@ install_apt() {
         gnome-keyring libpam-gnome-keyring polkitd pkexec upower
         pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
         mesa-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark
-        wayland-utils xwayland xdg-user-dirs
+        wayland-utils xwayland xdg-user-dirs xdg-user-dirs-gtk
         xdg-desktop-portal xdg-desktop-portal-phosh xdg-desktop-portal-gtk
         gstreamer1.0-plugins-base gstreamer1.0-plugins-good
         libcanberra-pulse sound-theme-freedesktop gnome-backgrounds
     )
+    if need_zh_packs; then
+        packages+=(fonts-noto-cjk)
+    fi
 
     case "${ID:-}:${VERSION_ID:-}" in
         debian:13)
@@ -100,16 +108,25 @@ install_apt() {
                 phosh-mobile-settings
                 adwaita-icon-theme
             )
+            if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+                packages+=(firefox-esr)
+            fi
             ;;
         ubuntu:26.04)
             packages+=(
                 phosh-osk-stevia
+                adwaita-icon-theme
                 ubuntu-settings ubuntu-wallpapers
                 yaru-theme-gtk yaru-theme-icon yaru-theme-sound
-                language-pack-gnome-zh-hans language-pack-zh-hans
             )
+            if need_zh_packs; then
+                packages+=(language-pack-gnome-zh-hans language-pack-zh-hans)
+            fi
             if apt-cache show phosh-mobile-settings >/dev/null 2>&1; then
                 packages+=(phosh-mobile-settings)
+            fi
+            if [[ "${ENABLE_chrome_ARG:-true}" != true ]] && apt-cache show epiphany-browser >/dev/null 2>&1; then
+                packages+=(epiphany-browser)
             fi
             ;;
         *)
@@ -132,7 +149,7 @@ install_fedora() {
 
     local -a packages=(
         dbus-x11 libdisplay-info
-        google-noto-sans-fonts google-noto-sans-cjk-fonts google-noto-color-emoji-fonts
+        google-noto-sans-fonts google-noto-color-emoji-fonts
         phosh phoc phosh-mobile-settings stevia stevia-phosh-osk-provider
         gnome-session gnome-settings-daemon gnome-control-center
         feedbackd grim slurp wlr-randr wl-clipboard
@@ -140,12 +157,18 @@ install_fedora() {
         gnome-keyring gnome-keyring-pam polkit upower
         pipewire pipewire-alsa pipewire-pulseaudio wireplumber pulseaudio-utils
         glx-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark
-        wayland-utils xorg-x11-server-Xwayland xdg-user-dirs
+        wayland-utils xorg-x11-server-Xwayland xdg-user-dirs xdg-user-dirs-gtk
         xdg-desktop-portal xdg-desktop-portal-gtk
         gstreamer1-plugins-base gstreamer1-plugins-good
         libcanberra sound-theme-freedesktop gnome-backgrounds
         adwaita-icon-theme adwaita-cursor-theme
     )
+    if need_zh_packs; then
+        packages+=(google-noto-sans-cjk-fonts)
+    fi
+    if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+        packages+=(firefox)
+    fi
     if dnf -q list --available xdg-desktop-portal-phosh >/dev/null 2>&1; then
         packages+=(xdg-desktop-portal-phosh)
     fi

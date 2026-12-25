@@ -17,12 +17,16 @@ configure_environment() {
         XDG_SESSION_CLASS=user
         XDG_SESSION_TYPE=wayland
         ANLAND_RUNTIME_DIR=/run/anland
-        MESA_LOADER_DRIVER_OVERRIDE=kgsl
-        GALLIUM_DRIVER=kgsl
-        FD_FORCE_KGSL=1
         DISPLAY=:0
         QT_QPA_PLATFORM=wayland
     )
+    if [[ "${ENABLE_mesa_ARG:-false}" == true ]]; then
+        assignments+=(
+            MESA_LOADER_DRIVER_OVERRIDE=kgsl
+            GALLIUM_DRIVER=kgsl
+            FD_FORCE_KGSL=1
+        )
+    fi
 
     [[ "$backend" == anland-wayland ]] || {
         echo "Anland Next 显示后端无效：$backend" >&2
@@ -40,33 +44,36 @@ configure_environment() {
     done
 }
 
+need_zh_packs() {
+    [[ "${ENABLE_zh_tz_ARG:-false}" == true || "${LOCALE_ARG:-}" == zh_* ]]
+}
 
 install_apt() {
+    local -a packages=(
+        dbus-x11 x11-xserver-utils fonts-noto-core fonts-noto-color-emoji qt6-wayland breeze-icon-theme wl-clipboard pipewire pipewire-alsa pipewire-pulse
+        wireplumber ark upower konsole dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools
+        dbus-user-session clinfo dmidecode wayland-utils kfind filelight
+        glmark2 vkmark kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
+        kimageformat6-plugins libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+        sound-theme-freedesktop
+    )
+    if need_zh_packs; then
+        packages+=(fonts-noto-cjk)
+    fi
     case "$ID:$VERSION_ID" in
-        debian:13)
-            apt-get install -y --no-install-recommends \
-                dbus-x11 x11-xserver-utils fonts-noto-cjk fonts-noto-color-emoji qt6-wayland pipewire pipewire-alsa pipewire-pulse \
-                wireplumber ark upower konsole dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools \
-                dbus-user-session clinfo dmidecode wayland-utils kfind \
-                filelight glmark2 vkmark kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers \
-                kimageformat6-plugins libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-                sound-theme-freedesktop
-            ;;
+        debian:13) ;;
         ubuntu:26.04)
-            apt-get install -y --no-install-recommends \
-                dbus-x11 x11-xserver-utils fonts-noto-cjk fonts-noto-color-emoji qt6-wayland pipewire pipewire-alsa pipewire-pulse \
-                wireplumber ark upower konsole dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools \
-                dbus-user-session clinfo dmidecode wayland-utils kfind filelight \
-                glmark2 vkmark kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers \
-                kimageformat6-plugins libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-                sound-theme-freedesktop libpam-systemd libpam-modules libpam-kwallet5 language-pack-kde-zh-hans \
-                language-pack-zh-hans qt6-translations-l10n
+            packages+=(libpam-systemd libpam-modules libpam-kwallet5 qt6-translations-l10n)
+            if need_zh_packs; then
+                packages+=(language-pack-kde-zh-hans language-pack-zh-hans)
+            fi
             ;;
         *)
             echo "Anland Next 不支持当前系统：$ID $VERSION_ID" >&2
             return 1
             ;;
     esac
+    apt-get install -y --no-install-recommends "${packages[@]}"
 }
 
 install_fedora() {
@@ -75,20 +82,30 @@ install_fedora() {
         *) echo "Anland Next 不支持 Fedora $VERSION_ID" >&2; return 1 ;;
     esac
 
-    dnf install -y --setopt=install_weak_deps=False \
-        dbus-x11 xrandr xset xrdb xhost google-noto-cjk-fonts google-noto-emoji-color-fonts pipewire pipewire-alsa \
-        pipewire-pulseaudio wireplumber ark upower konsole dolphin kate kinfocenter qt6-qtwayland glx-utils pulseaudio-utils \
-        vulkan-tools clinfo dmidecode wayland-utils kfind \
-        filelight glmark2 vkmark kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers \
+    local -a packages=(
+        dbus-x11 xrandr xset xrdb xhost google-noto-sans-fonts google-noto-emoji-color-fonts pipewire pipewire-alsa
+        pipewire-pulseaudio wireplumber ark upower konsole dolphin kate kinfocenter qt6-qtwayland breeze-icon-theme wl-clipboard glx-utils pulseaudio-utils
+        vulkan-tools clinfo dmidecode wayland-utils kfind
+        filelight glmark2 vkmark kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
         kf6-kimageformats libcanberra-gtk3 gstreamer1-plugins-base gstreamer1-plugins-good sound-theme-freedesktop
+    )
+    if need_zh_packs; then
+        packages+=(google-noto-cjk-fonts)
+    fi
+    dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
 }
 
 install_arch() {
-    pacman -S --noconfirm --needed \
-        xorg-xrandr noto-fonts-cjk noto-fonts-emoji qt6-wayland pipewire pipewire-alsa pipewire-pulse wireplumber ark upower konsole \
-        dolphin kate kinfocenter mesa-utils libpulse vulkan-tools clinfo dmidecode wayland-utils kfind \
-        filelight glmark2 vkmark kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers \
+    local -a packages=(
+        xorg-xrandr noto-fonts noto-fonts-emoji qt6-wayland breeze-icon-theme wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber ark upower konsole
+        dolphin kate kinfocenter mesa-utils libpulse vulkan-tools clinfo dmidecode wayland-utils kfind
+        filelight glmark2 vkmark kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
         kimageformats libcanberra gstreamer gst-plugins-base gst-plugins-good sound-theme-freedesktop
+    )
+    if need_zh_packs; then
+        packages+=(noto-fonts-cjk)
+    fi
+    pacman -S --noconfirm --needed "${packages[@]}"
 }
 
 install_profile() {

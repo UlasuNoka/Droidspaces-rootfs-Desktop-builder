@@ -46,38 +46,57 @@ configure_environment() {
     done
 }
 
+need_zh_packs() {
+    [[ "${ENABLE_zh_tz_ARG:-false}" == true || "${LOCALE_ARG:-}" == zh_* ]]
+}
+
 install_apt() {
+    local -a packages=()
     case "$ID:$VERSION_ID" in
         debian:13)
-            apt-get install -y --no-install-recommends \
-                dbus-x11 x11-xserver-utils fonts-noto-cjk fonts-noto-color-emoji kde-plasma-desktop pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin-x11 kwin-wayland upower konsole \
-                dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools desktop-base dbus-user-session aha clinfo dmidecode libdisplay-info-bin wayland-utils xwayland xserver-xorg \
-                kfind filelight glmark2 vkmark systemsettings kde-config-screenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers \
+            packages=(
+                dbus-x11 x11-xserver-utils fonts-noto-core fonts-noto-color-emoji kde-plasma-desktop pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin-x11 kwin-wayland upower konsole
+                dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools desktop-base dbus-user-session aha clinfo dmidecode libdisplay-info-bin wayland-utils xwayland xserver-xorg
+                kfind filelight glmark2 vkmark systemsettings kde-config-screenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
                 kimageformat6-plugins webext-plasma-browser-integration libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good sound-theme-freedesktop
+                pkexec wl-clipboard breeze-icon-theme breeze-gtk-theme polkit-kde-agent-1 gwenview okular spectacle kcalc
+            )
+            if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+                packages+=(firefox-esr)
+            fi
             ;;
         ubuntu:24.04)
-            apt-get install -y --no-install-recommends \
-                dbus-x11 x11-xserver-utils fonts-noto-cjk fonts-noto-color-emoji kde-plasma-desktop kubuntu-settings-desktop kubuntu-wallpapers \
-                pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin-x11 upower konsole \
-                dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools dbus-user-session aha clinfo dmidecode libdisplay-info-bin wayland-utils xserver-xorg \
-                kfind plasma-systemmonitor filelight glmark2 systemsettings kde-config-screenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers \
-                kimageformat-plugins plasma-browser-integration libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good sound-theme-freedesktop \
-                polkit-kde-agent-1 libpam-systemd libpam-modules libpam-kwallet5 language-pack-kde-zh-hans language-pack-zh-hans qt6-translations-l10n
+            packages=(
+                dbus-x11 x11-xserver-utils fonts-noto-core fonts-noto-color-emoji kde-plasma-desktop kubuntu-settings-desktop kubuntu-wallpapers
+                pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin-x11 upower konsole
+                dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools dbus-user-session aha clinfo dmidecode libdisplay-info-bin wayland-utils xserver-xorg
+                kfind plasma-systemmonitor filelight glmark2 systemsettings kde-config-screenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
+                kimageformat-plugins plasma-browser-integration libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good sound-theme-freedesktop
+                polkit-kde-agent-1 pkexec wl-clipboard breeze-icon-theme breeze-gtk-theme gwenview okular spectacle kcalc libpam-systemd libpam-modules libpam-kwallet5 qt6-translations-l10n
+            )
             ;;
         ubuntu:25.10|ubuntu:26.04)
-            apt-get install -y --no-install-recommends \
-                dbus-x11 x11-xserver-utils fonts-noto-cjk fonts-noto-color-emoji kde-plasma-desktop kubuntu-settings-desktop kubuntu-wallpapers \
-                pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin-x11 kwin-wayland upower konsole \
-                dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools dbus-user-session aha clinfo dmidecode libdisplay-info-bin wayland-utils xwayland xserver-xorg \
-                kfind filelight glmark2 vkmark systemsettings kde-config-screenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers \
-                kimageformat6-plugins plasma-browser-integration libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good sound-theme-freedesktop \
-                polkit-kde-agent-1 libpam-systemd libpam-modules libpam-kwallet5 plasma-session-x11 language-pack-kde-zh-hans language-pack-zh-hans qt6-translations-l10n
+            packages=(
+                dbus-x11 x11-xserver-utils fonts-noto-core fonts-noto-color-emoji kde-plasma-desktop kubuntu-settings-desktop kubuntu-wallpapers
+                pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin-x11 kwin-wayland upower konsole
+                dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools dbus-user-session aha clinfo dmidecode libdisplay-info-bin wayland-utils xwayland xserver-xorg
+                kfind filelight glmark2 vkmark systemsettings kde-config-screenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
+                kimageformat6-plugins plasma-browser-integration libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good sound-theme-freedesktop
+                polkit-kde-agent-1 pkexec wl-clipboard breeze-icon-theme breeze-gtk-theme gwenview okular spectacle kcalc libpam-systemd libpam-modules libpam-kwallet5 plasma-session-x11 qt6-translations-l10n
+            )
             ;;
         *)
             echo "KDE 不支持当前系统：$ID $VERSION_ID" >&2
             return 1
             ;;
     esac
+    if need_zh_packs; then
+        packages+=(fonts-noto-cjk)
+        if [[ "$ID" == ubuntu ]]; then
+            packages+=(language-pack-kde-zh-hans language-pack-zh-hans)
+        fi
+    fi
+    apt-get install -y --no-install-recommends "${packages[@]}"
 }
 
 install_fedora() {
@@ -94,19 +113,39 @@ install_fedora() {
         *) echo "KDE 不支持 Fedora $VERSION_ID" >&2; return 1 ;;
     esac
 
-    dnf install -y --setopt=install_weak_deps=False \
-        dbus-x11 xrandr xset xrdb xhost google-noto-cjk-fonts google-noto-emoji-color-fonts plasma-desktop pipewire pipewire-alsa pipewire-pulseaudio wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin upower konsole \
-        dolphin kate kinfocenter glx-utils pulseaudio-utils vulkan-tools fedora-logos aha clinfo dmidecode libdisplay-info wayland-utils xorg-x11-server-Xwayland xorg-x11-server-Xorg \
-        kfind filelight glmark2 vkmark "$settings_package" kscreenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers \
-        kf6-kimageformats plasma-browser-integration libcanberra-gtk3 gstreamer1-plugins-base gstreamer1-plugins-good sound-theme-freedesktop plasma-milou plasma-workspace "${x11_session_packages[@]}"
+    local -a packages=(
+        dbus-x11 xrandr xset xrdb xhost google-noto-sans-fonts google-noto-emoji-color-fonts plasma-desktop pipewire pipewire-alsa pipewire-pulseaudio wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin upower konsole
+        dolphin kate kinfocenter glx-utils pulseaudio-utils vulkan-tools wl-clipboard fedora-logos aha clinfo dmidecode libdisplay-info wayland-utils xorg-x11-server-Xwayland xorg-x11-server-Xorg
+        kfind filelight glmark2 vkmark "$settings_package" kscreenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
+        kf6-kimageformats plasma-browser-integration libcanberra-gtk3 gstreamer1-plugins-base gstreamer1-plugins-good sound-theme-freedesktop plasma-milou plasma-workspace
+        breeze-icon-theme plasma-breeze breeze-gtk kde-gtk-config polkit polkit-kde-agent-1 gwenview okular spectacle kcalc
+        "${x11_session_packages[@]}"
+    )
+    if need_zh_packs; then
+        packages+=(google-noto-cjk-fonts)
+    fi
+    if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+        packages+=(firefox)
+    fi
+
+    dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
 }
 
 install_arch() {
-    pacman -S --noconfirm --needed \
-        xorg-xrandr noto-fonts-cjk noto-fonts-emoji plasma-desktop pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin upower konsole \
-        dolphin kate kinfocenter mesa-utils libpulse vulkan-tools aha clinfo dmidecode wayland-utils xorg-xwayland xorg-server \
-        kfind filelight glmark2 vkmark systemsettings kscreenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers \
+    local -a packages=(
+        xorg-xrandr noto-fonts noto-fonts-emoji plasma-desktop pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin upower konsole
+        dolphin kate kinfocenter mesa-utils libpulse vulkan-tools wl-clipboard aha clinfo dmidecode wayland-utils xorg-xwayland xorg-server
+        kfind filelight glmark2 vkmark systemsettings kscreenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
         kimageformats plasma-browser-integration libcanberra gstreamer gst-plugins-base gst-plugins-good sound-theme-freedesktop
+        breeze-gtk kde-gtk-config polkit-kde-agent gwenview okular spectacle kcalc
+    )
+    if need_zh_packs; then
+        packages+=(noto-fonts-cjk)
+    fi
+    if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+        packages+=(firefox)
+    fi
+    pacman -S --noconfirm --needed "${packages[@]}"
 }
 
 install_profile() {

@@ -212,20 +212,27 @@ configure_environment() {
     fi
 }
 
+need_zh_packs() {
+    [[ "${ENABLE_zh_tz_ARG:-false}" == true || "${LOCALE_ARG:-}" == zh_* ]]
+}
+
 install_apt() {
     local -a packages=(
         dbus-x11 dbus-user-session libdisplay-info-bin
-        fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+        fonts-noto-core fonts-noto-color-emoji
         gnome-shell gnome-session gnome-control-center gnome-settings-daemon mutter
         gnome-terminal gnome-text-editor nautilus gnome-tweaks
-        gnome-keyring libpam-gnome-keyring polkitd upower
+        gnome-keyring libpam-gnome-keyring polkitd pkexec upower
         pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
         mesa-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark
-        wayland-utils xwayland xdg-user-dirs xdg-desktop-portal-gnome xdg-desktop-portal-gtk
-        file-roller evince eog gnome-calculator gnome-disk-utility
+        wayland-utils wl-clipboard xwayland xdg-user-dirs xdg-user-dirs-gtk xdg-desktop-portal-gnome xdg-desktop-portal-gtk
+        adwaita-icon-theme file-roller evince eog gnome-calculator gnome-disk-utility
         gstreamer1.0-plugins-base gstreamer1.0-plugins-good
         libcanberra-pulse sound-theme-freedesktop
     )
+    if need_zh_packs; then
+        packages+=(fonts-noto-cjk)
+    fi
 
     case "$ID:$VERSION_ID" in
         debian:13)
@@ -235,8 +242,10 @@ install_apt() {
             packages+=(
                 ubuntu-settings ubuntu-wallpapers
                 yaru-theme-gnome-shell yaru-theme-gtk yaru-theme-icon yaru-theme-sound
-                language-pack-gnome-zh-hans language-pack-zh-hans
             )
+            if need_zh_packs; then
+                packages+=(language-pack-gnome-zh-hans language-pack-zh-hans)
+            fi
             if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
                 packages+=(mutter-dev-bin)
             fi
@@ -284,16 +293,22 @@ EOF
 
 install_arch() {
     local -a packages=(
-        noto-fonts noto-fonts-cjk noto-fonts-emoji
+        noto-fonts noto-fonts-emoji
         gnome-shell gnome-session gnome-control-center gnome-settings-daemon mutter
         gnome-terminal gnome-text-editor nautilus gnome-tweaks
         gnome-keyring polkit upower
         pipewire pipewire-alsa pipewire-pulse wireplumber
         mesa-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark
-        wayland-utils xorg-xwayland xdg-user-dirs xdg-desktop-portal-gnome xdg-desktop-portal-gtk
-        file-roller evince eog gnome-calculator gnome-disk-utility gst-plugins-base gst-plugins-good
+        wayland-utils wl-clipboard xorg-xwayland xdg-user-dirs xdg-user-dirs-gtk xdg-desktop-portal-gnome xdg-desktop-portal-gtk
+        adwaita-icon-theme file-roller evince eog gnome-calculator gnome-disk-utility gst-plugins-base gst-plugins-good
         libcanberra sound-theme-freedesktop gnome-backgrounds
     )
+    if need_zh_packs; then
+        packages+=(noto-fonts-cjk)
+    fi
+    if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+        packages+=(firefox)
+    fi
     if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
         packages+=(mutter-devkit)
     fi
@@ -318,17 +333,24 @@ install_fedora() {
 
     local -a packages=(
         dbus-x11 libdisplay-info
-        google-noto-sans-cjk-fonts google-noto-color-emoji-fonts
+        google-noto-sans-fonts google-noto-color-emoji-fonts
         gnome-shell gnome-session gnome-control-center gnome-settings-daemon mutter
         gnome-terminal gnome-text-editor nautilus gnome-tweaks
-        gnome-keyring polkit upower pipewire pipewire-alsa pipewire-pulseaudio wireplumber
+        gnome-keyring gnome-keyring-pam polkit upower pipewire pipewire-alsa pipewire-pulseaudio wireplumber
         glx-utils vulkan-tools pulseaudio-utils aha clinfo dmidecode glmark2 vkmark
-        wayland-utils xorg-x11-server-Xwayland xdg-user-dirs
+        wayland-utils wl-clipboard xorg-x11-server-Xwayland xdg-user-dirs xdg-user-dirs-gtk
         xdg-desktop-portal-gnome xdg-desktop-portal-gtk
-        file-roller evince eog gnome-calculator gnome-disk-utility
+        adwaita-icon-theme adwaita-cursor-theme
+        file-roller papers loupe gnome-calculator gnome-disk-utility
         gstreamer1-plugins-base gstreamer1-plugins-good libcanberra sound-theme-freedesktop
         gnome-backgrounds
     )
+    if need_zh_packs; then
+        packages+=(google-noto-sans-cjk-fonts)
+    fi
+    if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+        packages+=(firefox)
+    fi
     if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
         packages+=(mutter-devkit)
     fi

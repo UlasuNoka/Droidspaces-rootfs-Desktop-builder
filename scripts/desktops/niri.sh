@@ -25,11 +25,15 @@ configure_environment() {
                 ANLAND_DRM_DEVICE=/dev/dri/renderD128
                 ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
                 XWAYLAND_GBM_DEVICE=/dev/dri/renderD128
-                MESA_LOADER_DRIVER_OVERRIDE=kgsl
-                GALLIUM_DRIVER=kgsl
-                FD_FORCE_KGSL=1
-                MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
             )
+            if [[ "${ENABLE_mesa_ARG:-false}" == true ]]; then
+                assignments+=(
+                    MESA_LOADER_DRIVER_OVERRIDE=kgsl
+                    GALLIUM_DRIVER=kgsl
+                    FD_FORCE_KGSL=1
+                    MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
+                )
+            fi
             ;;
         zygone-wayland)
             assignments+=(
@@ -49,17 +53,24 @@ configure_environment() {
     done
 }
 
+need_zh_packs() {
+    [[ "${ENABLE_zh_tz_ARG:-false}" == true || "${LOCALE_ARG:-}" == zh_* ]]
+}
+
 install_niri_arch() {
     local -a packages=(
         xdg-desktop-portal xdg-desktop-portal-gtk
-        alacritty fuzzel mako waybar swaybg swaylock wl-clipboard
-        brightnessctl playerctl
+        alacritty fuzzel mako waybar swaybg swaylock grim slurp wl-clipboard
+        brightnessctl playerctl polkit libpulse adwaita-icon-theme
         pipewire pipewire-alsa pipewire-pulse wireplumber upower
         mesa-utils vulkan-tools clinfo dmidecode wayland-utils
         xdg-user-dirs glmark2 vkmark
         gst-plugins-base gst-plugins-good libcanberra sound-theme-freedesktop
-        noto-fonts noto-fonts-cjk noto-fonts-emoji
+        noto-fonts noto-fonts-emoji
     )
+    if need_zh_packs; then
+        packages+=(noto-fonts-cjk)
+    fi
     if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
         packages+=(niri xwayland-satellite)
     fi
@@ -67,22 +78,38 @@ install_niri_arch() {
 }
 
 install_minimal_deb() {
-    apt-get install -y --no-install-recommends \
-        xdg-desktop-portal xdg-desktop-portal-gtk \
-        alacritty fuzzel waybar swaylock brightnessctl playerctl \
-        wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower \
-        mesa-utils vulkan-tools wayland-utils xdg-user-dirs \
-        fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+    local -a packages=(
+        dbus-user-session dbus-x11
+        xdg-desktop-portal xdg-desktop-portal-gtk
+        alacritty fuzzel waybar swaylock grim slurp brightnessctl playerctl
+        wl-clipboard polkitd pkexec pulseaudio-utils adwaita-icon-theme
+        pipewire pipewire-alsa pipewire-pulse wireplumber upower
+        mesa-utils vulkan-tools wayland-utils xdg-user-dirs
+        fonts-noto-core fonts-noto-color-emoji
+    )
+    if need_zh_packs; then
+        packages+=(fonts-noto-cjk)
+    fi
+    for opt_pkg in mako-notifier swaybg; do
+        if apt-cache show "$opt_pkg" >/dev/null 2>&1; then
+            packages+=("$opt_pkg")
+        fi
+    done
+    apt-get install -y --no-install-recommends "${packages[@]}"
 }
 
 install_minimal_fedora() {
     local -a packages=(
         xdg-desktop-portal xdg-desktop-portal-gtk
-        alacritty fuzzel waybar swaylock brightnessctl playerctl
-        wl-clipboard pipewire pipewire-alsa pipewire-pulseaudio wireplumber upower
+        alacritty fuzzel mako waybar swaybg swaylock grim slurp brightnessctl playerctl
+        wl-clipboard polkit pulseaudio-utils adwaita-icon-theme
+        pipewire pipewire-alsa pipewire-pulseaudio wireplumber upower
         glx-utils vulkan-tools wayland-utils xdg-user-dirs
-        google-noto-sans-fonts google-noto-sans-cjk-fonts google-noto-color-emoji-fonts
+        google-noto-sans-fonts google-noto-color-emoji-fonts
     )
+    if need_zh_packs; then
+        packages+=(google-noto-sans-cjk-fonts)
+    fi
     if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
         packages+=(niri xwayland-satellite)
     fi

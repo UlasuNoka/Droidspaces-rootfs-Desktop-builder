@@ -25,11 +25,15 @@ configure_environment() {
                 ANLAND_DRM_DEVICE=/dev/dri/renderD128
                 ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
                 XWAYLAND_GBM_DEVICE=/dev/dri/renderD128
-                MESA_LOADER_DRIVER_OVERRIDE=kgsl
-                GALLIUM_DRIVER=kgsl
-                FD_FORCE_KGSL=1
-                MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
             )
+            if [[ "${ENABLE_mesa_ARG:-false}" == true ]]; then
+                assignments+=(
+                    MESA_LOADER_DRIVER_OVERRIDE=kgsl
+                    GALLIUM_DRIVER=kgsl
+                    FD_FORCE_KGSL=1
+                    MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
+                )
+            fi
             ;;
         zygone-wayland)
             assignments+=(
@@ -49,32 +53,50 @@ configure_environment() {
     done
 }
 
+need_zh_packs() {
+    [[ "${ENABLE_zh_tz_ARG:-false}" == true || "${LOCALE_ARG:-}" == zh_* ]]
+}
+
 install_minimal_deb() {
-    apt-get install -y --no-install-recommends \
-        xdg-desktop-portal xdg-desktop-portal-gtk \
-        kitty dolphin brightnessctl playerctl \
-        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower \
-        mesa-utils vulkan-tools wayland-utils xdg-user-dirs \
-        fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+    local -a packages=(
+        dbus-user-session dbus-x11
+        xdg-desktop-portal xdg-desktop-portal-gtk
+        kitty dolphin qt6-wayland breeze-icon-theme brightnessctl playerctl
+        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower
+        mesa-utils vulkan-tools wayland-utils xdg-user-dirs
+        fonts-noto-core fonts-noto-color-emoji
+    )
+    if need_zh_packs; then
+        packages+=(fonts-noto-cjk)
+    fi
+    apt-get install -y --no-install-recommends "${packages[@]}"
 }
 
 install_minimal_fedora() {
-    dnf install -y --setopt=install_weak_deps=False \
-        xdg-desktop-portal xdg-desktop-portal-gtk \
-        kitty dolphin brightnessctl playerctl \
-        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulseaudio wireplumber upower \
-        glx-utils vulkan-tools wayland-utils xdg-user-dirs \
-        google-noto-sans-fonts google-noto-sans-cjk-fonts google-noto-color-emoji-fonts
+    local -a packages=(
+        xdg-desktop-portal xdg-desktop-portal-gtk
+        kitty dolphin qt6-qtwayland breeze-icon-theme brightnessctl playerctl
+        alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulseaudio wireplumber upower
+        glx-utils vulkan-tools wayland-utils xdg-user-dirs
+        google-noto-sans-fonts google-noto-color-emoji-fonts
+    )
+    if need_zh_packs; then
+        packages+=(google-noto-sans-cjk-fonts)
+    fi
+    dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
 }
 
 install_minimal_arch() {
     local -a packages=(
         xdg-desktop-portal xdg-desktop-portal-gtk
-        kitty dolphin hyprlauncher brightnessctl playerctl
+        kitty dolphin qt6-wayland breeze-icon-theme hyprlauncher brightnessctl playerctl
         alacritty fuzzel wl-clipboard pipewire pipewire-alsa pipewire-pulse wireplumber upower
         mesa-utils vulkan-tools wayland-utils xdg-user-dirs
-        noto-fonts noto-fonts-cjk noto-fonts-emoji
+        noto-fonts noto-fonts-emoji
     )
+    if need_zh_packs; then
+        packages+=(noto-fonts-cjk)
+    fi
     if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
         packages+=(hyprland xdg-desktop-portal-hyprland xorg-xwayland)
     fi
