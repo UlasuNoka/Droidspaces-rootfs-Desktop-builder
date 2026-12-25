@@ -6,14 +6,14 @@ on:
       ui_language:
         required: false
         type: string
-        default: zh
+        default: en
       build_target:
         required: true
         type: string
       custom_username:
         required: false
         type: string
-        default: Gold
+        default: UlasuNoka
       desktop:
         required: true
         type: string
@@ -30,6 +30,18 @@ on:
       PulseAudio:
         required: true
         type: string
+      timezone:
+        required: false
+        type: string
+        default: Europe/Kyiv
+      locale:
+        required: false
+        type: string
+        default: en_US.UTF-8
+      phoc_scale:
+        required: false
+        type: string
+        default: '2.5'
       enable_zh_tz:
         required: true
         type: boolean
@@ -45,6 +57,18 @@ on:
       enable_chrome:
         required: true
         type: boolean
+      enable_flatpak:
+        required: false
+        type: boolean
+        default: true
+      enable_mission_center:
+        required: false
+        type: boolean
+        default: true
+      enable_usb_manager:
+        required: false
+        type: boolean
+        default: false
       enable_srf:
         required: true
         type: boolean
@@ -79,9 +103,12 @@ on:
         required: false
         type: boolean
         default: true
+    secrets:
+      ROOTFS_PASSWORD:
+        required: false
     outputs:
       matrix:
-        description: 实际用于构建的发行版和桌面矩阵
+        description: Actual build matrix of distributions and desktops
         value: ${{ jobs.setup.outputs.matrix }}
 
 jobs:
@@ -97,6 +124,11 @@ jobs:
       desktop_autostart: ${{ steps.find-templates.outputs.desktop_autostart }}
       display_backend: ${{ steps.find-templates.outputs.display_backend }}
       pulseaudio_effective: ${{ steps.find-templates.outputs.pulseaudio_effective }}
+      timezone_effective: ${{ steps.find-templates.outputs.timezone_effective }}
+      locale_effective: ${{ steps.find-templates.outputs.locale_effective }}
+      zh_tz_effective: ${{ steps.find-templates.outputs.zh_tz_effective }}
+      release_tag: ${{ steps.prep.outputs.release_tag }}
+      release_title: ${{ steps.prep.outputs.release_title }}
       build_id: ${{ steps.prep.outputs.build_id }}
       build_date: ${{ steps.prep.outputs.build_date }}
     steps:
@@ -116,6 +148,10 @@ jobs:
           DISPLAY_BACKEND_INPUT: ${{ inputs.display_backend }}
           ENABLE_SYSTEMD257_INPUT: ${{ inputs.enable_systemd257 }}
           PULSEAUDIO_INPUT: ${{ inputs.PulseAudio }}
+          TIMEZONE_INPUT: ${{ inputs.timezone }}
+          LOCALE_INPUT: ${{ inputs.locale }}
+          PHOC_SCALE_INPUT: ${{ inputs.phoc_scale }}
+          ENABLE_ZH_TZ_INPUT: ${{ inputs.enable_zh_tz }}
           UI_LANGUAGE: ${{ inputs.ui_language }}
           WAYLAND_PACKAGE_REPOSITORY: ${{ inputs.wayland_package_repository }}
           PUBLISH_ALL_WAYLAND: ${{ inputs.desktop == 'all-wayland' }}
@@ -158,6 +194,25 @@ jobs:
           if [[ ! "$CUSTOM_USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]{0,31}$ ]]; then
             fail "自定义用户名必须是 1 至 32 个字符的有效 Linux 用户名。" \
               "Custom username must be a 1-32 character Linux username."
+          fi
+          if [[ ! "$TIMEZONE_INPUT" =~ ^[A-Za-z0-9_+/.-]+$ || "$TIMEZONE_INPUT" == *..* ]]; then
+            fail "无效的时区名称：$TIMEZONE_INPUT" "Invalid timezone name: $TIMEZONE_INPUT"
+          fi
+          case "$LOCALE_INPUT" in
+            en_US.UTF-8|uk_UA.UTF-8|zh_CN.UTF-8) ;;
+            *) fail "不支持的区域设置：$LOCALE_INPUT" "Unsupported locale: $LOCALE_INPUT" ;;
+          esac
+          if [[ ! "$PHOC_SCALE_INPUT" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+            fail "无效的 Phosh 缩放值：$PHOC_SCALE_INPUT" "Invalid phoc_scale value: $PHOC_SCALE_INPUT"
+          fi
+          TIMEZONE_EFFECTIVE="$TIMEZONE_INPUT"
+          LOCALE_EFFECTIVE="$LOCALE_INPUT"
+          ZH_TZ_EFFECTIVE="$ENABLE_ZH_TZ_INPUT"
+          if [ "$LOCALE_EFFECTIVE" = "zh_CN.UTF-8" ]; then
+            ZH_TZ_EFFECTIVE="true"
+          elif [ "$ZH_TZ_EFFECTIVE" = "true" ] && [ "$LOCALE_EFFECTIVE" = "en_US.UTF-8" ] && [ "$TIMEZONE_EFFECTIVE" = "Europe/Kyiv" ]; then
+            TIMEZONE_EFFECTIVE="Asia/Shanghai"
+            LOCALE_EFFECTIVE="zh_CN.UTF-8"
           fi
 
           # ---------- build the (deduplicated) desktop list ----------
@@ -230,9 +285,9 @@ jobs:
                 fail "无效的显示后端：$DISPLAY_BACKEND_INPUT" \
                   "Invalid display backend: $DISPLAY_BACKEND_INPUT"
               }
-              if [ "$NORMALIZED_BACKEND" = "zygone-wayland" ]; then
-                fail "桌面为 none 时不支持 zygone-wayland 显示后端。" \
-                  "'none' desktop does not support the zygone-wayland display backend."
+              if [ "$NORMALIZED_BACKEND" != "x11" ]; then
+                message "桌面为 none：显示后端 $NORMALIZED_BACKEND 已自动切换为 x11。" \
+                  "Desktop is none: normalizing display backend $NORMALIZED_BACKEND to x11."
               fi
               DISPLAY_BACKEND="x11"
             elif [ "$DESKTOP" = "all-wayland" ]; then
@@ -372,10 +427,14 @@ jobs:
           echo "desktop_autostart=$SUMMARY_AUTOSTART" >> "$GITHUB_OUTPUT"
           echo "display_backend=$SUMMARY_BACKEND" >> "$GITHUB_OUTPUT"
           echo "pulseaudio_effective=$SUMMARY_PULSE" >> "$GITHUB_OUTPUT"
+          echo "timezone_effective=$TIMEZONE_EFFECTIVE" >> "$GITHUB_OUTPUT"
+          echo "locale_effective=$LOCALE_EFFECTIVE" >> "$GITHUB_OUTPUT"
+          echo "zh_tz_effective=$ZH_TZ_EFFECTIVE" >> "$GITHUB_OUTPUT"
           message "最终构建矩阵：$MATRIX" "Final decided build matrix: $MATRIX"
           message "桌面环境：$SUMMARY_DESKTOP_LABEL" "Desktop profiles: $SUMMARY_DESKTOP_LABEL"
           message "桌面开机自启动：$SUMMARY_AUTOSTART" "Desktop auto-start: $SUMMARY_AUTOSTART"
           message "显示后端：$SUMMARY_BACKEND_LABEL" "Display backends: $SUMMARY_BACKEND_LABEL"
+          message "时区 / 区域：$TIMEZONE_EFFECTIVE / $LOCALE_EFFECTIVE" "Timezone / Locale: $TIMEZONE_EFFECTIVE / $LOCALE_EFFECTIVE"
           message "Wayland 软件包仓库：$WAYLAND_PACKAGE_REPOSITORY" \
             "Wayland package repository: $WAYLAND_PACKAGE_REPOSITORY"
           message "最终 PulseAudio 设置：$SUMMARY_PULSE" "Final PulseAudio value: $SUMMARY_PULSE"
@@ -385,15 +444,36 @@ jobs:
         env:
           UI_LANGUAGE: ${{ inputs.ui_language }}
           BUILD_ID_INPUT: ${{ inputs.build_id }}
+          BUILD_MATRIX: ${{ steps.find-templates.outputs.matrix }}
+          SUMMARY_DESKTOP_LABEL: ${{ steps.find-templates.outputs.desktop }}
         run: |
+          set -euo pipefail
           BUILD_DATE=$(date +'%Y-%m-%d %H:%M:%S')
           BUILD_ID="${BUILD_ID_INPUT:-v$(date +'%Y%m%d-%H%M%S')}"
+          matrix_len="$(jq 'length' <<< "$BUILD_MATRIX")"
+          if [ "$matrix_len" -eq 1 ]; then
+            m_tpl="$(jq -r '.[0].template' <<< "$BUILD_MATRIX")"
+            m_desk="$(jq -r '.[0].desktop' <<< "$BUILD_MATRIX")"
+            m_back="$(jq -r '.[0].display_backend' <<< "$BUILD_MATRIX")"
+            RELEASE_TAG="${m_tpl}-${m_desk}-${m_back}-${BUILD_ID}"
+            if [ "$m_desk" = "none" ]; then
+              RELEASE_TITLE="Droidspaces RootFS: ${m_tpl} / CLI — ${BUILD_ID}"
+            else
+              RELEASE_TITLE="Droidspaces RootFS: ${m_tpl} / ${m_desk} (${m_back}) — ${BUILD_ID}"
+            fi
+          else
+            RELEASE_TAG="$BUILD_ID"
+            RELEASE_TITLE="Droidspaces RootFS (${SUMMARY_DESKTOP_LABEL}) — ${BUILD_ID}"
+          fi
           echo "build_date=$BUILD_DATE" >> "$GITHUB_OUTPUT"
           echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "release_title=$RELEASE_TITLE" >> "$GITHUB_OUTPUT"
           if [ "$UI_LANGUAGE" = zh ]; then
             echo "构建 ID：$BUILD_ID"
           else
             echo "Build ID: $BUILD_ID"
+            echo "Release Tag: $RELEASE_TAG"
           fi
 
   # --------------------------------------------------------
@@ -418,6 +498,7 @@ jobs:
         env:
           ANLAND_RELEASE_REPOSITORY: ${{ inputs.wayland_package_repository }}
           CUSTOM_USERNAME: ${{ inputs.custom_username }}
+          USER_PASSWORD: ${{ secrets.ROOTFS_PASSWORD }}
         run: |
           chmod +x build_rootfs-native.sh
           ./build_rootfs-native.sh \
@@ -427,7 +508,10 @@ jobs:
             -L "${{ matrix.autostart }}" \
             -B "${{ matrix.display_backend }}" \
             -P "${{ matrix.pulseaudio }}" \
-            -g "${{ inputs.enable_zh_tz }}" \
+            -t "${{ needs.setup.outputs.timezone_effective }}" \
+            -l "${{ needs.setup.outputs.locale_effective }}" \
+            -p "${{ inputs.phoc_scale }}" \
+            -g "${{ needs.setup.outputs.zh_tz_effective }}" \
             -a "${{ inputs.enable_binfmt }}" \
             -b "${{ inputs.enable_yj }}" \
             -c "${{ inputs.enable_mesa }}" \
@@ -438,12 +522,15 @@ jobs:
             -n "${{ inputs.nosnap }}" \
             -S "${{ inputs.enable_systemd257 }}" \
             -C "${{ inputs.enable_chrome }}" \
+            -F "${{ inputs.enable_flatpak }}" \
+            -M "${{ inputs.enable_mission_center }}" \
+            -U "${{ inputs.enable_usb_manager }}" \
             -u "$CUSTOM_USERNAME"
 
       - name: ${{ inputs.ui_language == 'zh' && '上传构建产物' || 'Upload build artifacts' }}
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ matrix.template }}-${{ matrix.desktop }}-${{ matrix.display_backend }}-${{ inputs.asset_variant }}-rootfs
+          name: ${{ matrix.template }}-${{ matrix.desktop }}-${{ matrix.display_backend }}${{ inputs.asset_variant != '' && format('-{0}', inputs.asset_variant) || '' }}-rootfs
           path: "*.tar.xz"
           if-no-files-found: error
           retention-days: 1
@@ -493,12 +580,18 @@ jobs:
           DESKTOP: ${{ needs.setup.outputs.desktop }}
           DESKTOP_AUTOSTART: ${{ needs.setup.outputs.desktop_autostart }}
           DISPLAY_BACKEND: ${{ needs.setup.outputs.display_backend }}
+          PHOC_SCALE: ${{ inputs.phoc_scale }}
+          TIMEZONE: ${{ needs.setup.outputs.timezone_effective }}
+          LOCALE: ${{ needs.setup.outputs.locale_effective }}
           WAYLAND_PACKAGE_REPOSITORY: ${{ inputs.wayland_package_repository }}
           PULSE_AUDIO: ${{ needs.setup.outputs.pulseaudio_effective }}
           ENABLE_NOSNAP: ${{ inputs.nosnap }}
           ENABLE_SYSTEMD257: ${{ inputs.enable_systemd257 }}
           ENABLE_CHROME: ${{ inputs.enable_chrome }}
-          ENABLE_ZH_TZ: ${{ inputs.enable_zh_tz }}
+          ENABLE_FLATPAK: ${{ inputs.enable_flatpak }}
+          ENABLE_MISSION_CENTER: ${{ inputs.enable_mission_center }}
+          ENABLE_USB_MANAGER: ${{ inputs.enable_usb_manager }}
+          ENABLE_ZH_TZ: ${{ needs.setup.outputs.zh_tz_effective }}
           ENABLE_MESA: ${{ inputs.enable_mesa }}
           ENABLE_FCITX5: ${{ inputs.enable_srf }}
           ENABLE_BINFMT: ${{ inputs.enable_binfmt }}
@@ -520,12 +613,17 @@ jobs:
           - **桌面环境**：$DESKTOP
           - **桌面开机自启动**：$DESKTOP_AUTOSTART
           - **显示后端**：$DISPLAY_BACKEND
+          - Phosh 缩放：$PHOC_SCALE
+          - 时区 / 区域：$TIMEZONE / $LOCALE
           - Wayland 软件包仓库：$WAYLAND_PACKAGE_REPOSITORY
           - PulseAudio 音频转发：$PULSE_AUDIO
           - Wayland 音频说明：Anland Wayland 使用 Anland 应用内置音频，Zygone 通过 PipeWire pipe-tunnel 输出至 \`/run/zygone/speaker\`，两者均无需 PulseAudio
           - 移除 Ubuntu Snap：$ENABLE_NOSNAP
           - systemd 257 旧内核兼容：$ENABLE_SYSTEMD257
           - 安装 Google Chrome：$ENABLE_CHROME
+          - Flatpak / Flathub：$ENABLE_FLATPAK
+          - Mission Center：$ENABLE_MISSION_CENTER
+          - USB Manager：$ENABLE_USB_MANAGER
           - 使用中文并设置上海时区：$ENABLE_ZH_TZ
           - 高通骁龙 GPU 支持：$ENABLE_MESA
           - Fcitx 5 输入法支持：$ENABLE_FCITX5
@@ -547,13 +645,17 @@ jobs:
           - **Desktop**: $DESKTOP
           - **Desktop auto-start**: $DESKTOP_AUTOSTART
           - **Display backend**: $DISPLAY_BACKEND
+          - Phosh scale: $PHOC_SCALE
+          - Timezone / Locale: $TIMEZONE / $LOCALE
           - Wayland package repository: $WAYLAND_PACKAGE_REPOSITORY
           - PulseAudio Audio Forwarding: $PULSE_AUDIO
           - Wayland audio note: Anland Wayland uses built-in Anland app audio and Zygone routes audio via PipeWire pipe-tunnel to \`/run/zygone/speaker\`; neither requires PulseAudio
           - nosnap: $ENABLE_NOSNAP
           - systemd 257 old-kernel compatibility: $ENABLE_SYSTEMD257
           - Google Chrome: $ENABLE_CHROME
-          - Use Chinese as Primary Language: $ENABLE_ZH_TZ
+          - Flatpak / Flathub: $ENABLE_FLATPAK
+          - Mission Center: $ENABLE_MISSION_CENTER
+          - USB Manager: $ENABLE_USB_MANAGER
           - Qualcomm Snapdragon GPU Support: $ENABLE_MESA
           - Input Method Fcitx 5 Support: $ENABLE_FCITX5
           - Cross-architecture Support: $ENABLE_BINFMT
@@ -568,8 +670,8 @@ jobs:
         id: stage-release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.setup.outputs.build_id }}
-          RELEASE_TITLE: ${{ inputs.ui_language == 'zh' && format('Droidspaces 根文件系统 {0}', needs.setup.outputs.build_id) || format('Droidspaces RootFS {0}', needs.setup.outputs.build_id) }}
+          RELEASE_TAG: ${{ needs.setup.outputs.release_tag }}
+          RELEASE_TITLE: ${{ needs.setup.outputs.release_title }}
         run: |
           set -euo pipefail
           shopt -s inherit_errexit

@@ -7,39 +7,39 @@ on:
         description: Distribution to build
         required: true
         type: choice
-        default: Debian-13
+        default: Fedora-44
         options:
+          - Fedora-44
+          - Fedora-43
+          - Fedora-45
           - Debian-13
+          - Ubuntu-26
           - Ubuntu-24
           - Ubuntu-25
-          - Ubuntu-26
-          - Fedora-43
-          - Fedora-44
-          - Fedora-45
           - Arch
           - all
           - all-wayland
       custom_username:
-        description: Custom username
+        description: Default Linux username
         required: false
         type: string
-        default: Gold
+        default: UlasuNoka
       desktop:
         description: Primary desktop (the one that autostarts)
         required: true
         type: choice
-        default: KDE
+        default: Phosh
         options:
-          - none
-          - KDE
-          - KDE mobile
-          - GNOME
           - Phosh
-          - Anland Next
+          - KDE mobile
+          - KDE
+          - GNOME
           - Niri
           - Hyprland
           - Mango
           - Denial
+          - Anland Next
+          - none
       extra_desktops:
         description: "Extra desktops, comma-separated (e.g. Niri,Hyprland)"
         required: false
@@ -51,80 +51,115 @@ on:
         type: boolean
         default: true
       display_backend:
-        description: Display backend (x11 auto-upgrades to zygone-wayland for Phosh and to anland-wayland on other Wayland-only targets/desktops; zygone-wayland supports KDE/KDE mobile/GNOME on Debian-13/Ubuntu-26/Fedora-43..45/Arch, Phosh on Debian-13/Ubuntu-26/Fedora-43..45, Niri on Fedora-43..45/Arch, and Hyprland on Arch)
+        description: Display backend (auto-switches to x11 for none, zygone-wayland for Phosh)
         required: true
         type: choice
-        default: x11
+        default: zygone-wayland
         options:
-          - x11
-          - anland-wayland
           - zygone-wayland
-      PulseAudio:
-        description: PulseAudio forwarding
+          - anland-wayland
+          - x11
+      phoc_scale:
+        description: Phosh display scale for /etc/phosh/phoc.ini
         required: true
         type: choice
-        default: socket
+        default: "2.5"
         options:
-          - socket
-          - tcp
-          - none
-      enable_zh_tz:
-        description: Use Chinese language and Asia/Shanghai timezone
+          - "2.5"
+          - "2"
+          - "3"
+          - "1.5"
+          - "1"
+      timezone:
+        description: System timezone (IANA name, e.g. Europe/Kyiv)
         required: true
-        type: boolean
-        default: false
+        type: string
+        default: Europe/Kyiv
+      locale:
+        description: Default system locale (en_US.UTF-8 and uk_UA.UTF-8 are always generated)
+        required: true
+        type: choice
+        default: en_US.UTF-8
+        options:
+          - en_US.UTF-8
+          - uk_UA.UTF-8
+          - zh_CN.UTF-8
       enable_mesa:
-        description: Enable Qualcomm Snapdragon GPU support
+        description: Enable Qualcomm Snapdragon GPU (Freedreno/Turnip KGSL) support
         required: true
         type: boolean
         default: true
       nosnap:
-        description: Remove Ubuntu Snap
+        description: Remove Ubuntu Snap and pin Mozilla/XtraDeb PPAs
         required: true
         type: boolean
-        default: false
-      enable_systemd257:
-        description: Use the systemd 257 package family (none and standard KDE only)
-        required: true
-        type: boolean
-        default: false
+        default: true
       enable_chrome:
         description: Install Google Chrome
         required: true
         type: boolean
         default: true
-      enable_srf:
-        description: Enable fcitx5
+      enable_flatpak:
+        description: Install Flatpak, register Flathub, and add GUI software store on desktops
+        required: true
+        type: boolean
+        default: true
+      enable_mission_center:
+        description: Install Mission Center system monitor on desktop images
+        required: true
+        type: boolean
+        default: true
+      enable_usb_manager:
+        description: Install Droidspaces USB Manager (adds Qt5/PyQt5/ADB stack)
+        required: true
+        type: boolean
+        default: false
+      enable_fcitx5:
+        description: Install and configure Fcitx 5 input method
         required: true
         type: boolean
         default: false
       enable_binfmt:
-        description: Enable cross-architecture support
+        description: Enable cross-architecture (QEMU user-mode) support
         required: true
         type: boolean
         default: false
-      enable_yj:
-        description: Enable NAT and hardware recognition
+      enable_hw_nat:
+        description: Enable NAT and hardware recognition services
         required: true
         type: boolean
         default: true
-      enable_kfgj:
-        description: Install development tools
+      enable_dev_tools:
+        description: Install C/C++/Python development toolchain
         required: true
         type: boolean
         default: false
       enable_zip:
-        description: Install compression tools
+        description: Install archive/compression utilities
         required: true
         type: boolean
         default: true
       enable_docker:
-        description: Install Docker
+        description: Install Docker engine and Compose
+        required: true
+        type: boolean
+        default: false
+      PulseAudio:
+        description: PulseAudio forwarding (unused on Zygone/Anland Wayland)
+        required: true
+        type: choice
+        default: none
+        options:
+          - none
+          - socket
+          - tcp
+      enable_systemd257:
+        description: Use the systemd 257 package family (none and standard KDE only)
         required: true
         type: boolean
         default: false
       wayland_package_repository:
-        description: Wayland package repository (public owner/repository)
+        description: Wayland binary package repository (public owner/repository)
         required: true
         type: string
         default: Goldzxcbug/droidspaces-package
@@ -136,6 +171,7 @@ jobs:
   build:
     name: Build
     uses: ./.github/workflows/build-rootfs-core.yml
+    secrets: inherit
     with:
       ui_language: en
       build_target: ${{ inputs.build_target }}
@@ -144,16 +180,22 @@ jobs:
       extra_desktops: ${{ inputs.extra_desktops }}
       desktop_autostart: ${{ inputs.desktop_autostart }}
       display_backend: ${{ inputs.display_backend }}
+      phoc_scale: ${{ inputs.phoc_scale }}
+      timezone: ${{ inputs.timezone }}
+      locale: ${{ inputs.locale }}
       PulseAudio: ${{ inputs.PulseAudio }}
-      enable_zh_tz: ${{ inputs.enable_zh_tz }}
+      enable_zh_tz: ${{ inputs.locale == 'zh_CN.UTF-8' }}
       enable_mesa: ${{ inputs.enable_mesa }}
       nosnap: ${{ inputs.nosnap }}
       enable_systemd257: ${{ inputs.enable_systemd257 }}
       enable_chrome: ${{ inputs.enable_chrome }}
-      enable_srf: ${{ inputs.enable_srf }}
+      enable_flatpak: ${{ inputs.enable_flatpak }}
+      enable_mission_center: ${{ inputs.enable_mission_center }}
+      enable_usb_manager: ${{ inputs.enable_usb_manager }}
+      enable_srf: ${{ inputs.enable_fcitx5 }}
       enable_binfmt: ${{ inputs.enable_binfmt }}
-      enable_yj: ${{ inputs.enable_yj }}
-      enable_kfgj: ${{ inputs.enable_kfgj }}
+      enable_yj: ${{ inputs.enable_hw_nat }}
+      enable_kfgj: ${{ inputs.enable_dev_tools }}
       enable_zip: ${{ inputs.enable_zip }}
       enable_docker: ${{ inputs.enable_docker }}
       wayland_package_repository: ${{ inputs.wayland_package_repository }}

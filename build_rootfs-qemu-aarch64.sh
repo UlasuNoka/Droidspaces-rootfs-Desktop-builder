@@ -10,39 +10,74 @@ PLATFORM="linux/arm64"    # Docker buildx 的平台参数
 
 ENABLE_binfmt="false"
 DESKTOP_AUTOSTART="false"
-ENABLE_nosnap="false"
+ENABLE_nosnap="true"
 ENABLE_systemd257="false"
 ENABLE_chrome="true"
-DISPLAY_BACKEND_INPUT="X11"
-# 解析输入参数 (-i 指定 Dockerfile，-v 指定版本号)
-while getopts "i:v:K:L:B:P:C:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
+ENABLE_flatpak="true"
+ENABLE_mission_center="true"
+ENABLE_usb_manager="false"
+ENABLE_zh_tz="false"
+PulseAudio="none"
+DISPLAY_BACKEND_INPUT="zygone-wayland"
+TIMEZONE="${TIMEZONE:-Europe/Kyiv}"
+LOCALE="${LOCALE:-en_US.UTF-8}"
+PHOC_SCALE="${PHOC_SCALE:-2.5}"
+TIMEZONE_SET=false
+LOCALE_SET=false
+# Parse build flags (-i Dockerfile/target, -v version, etc.)
+while getopts "i:v:K:L:B:P:C:F:M:U:t:l:p:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
   case $opt in
-    i) DOCKERFILE="$OPTARG" ;; 
-    v) VERSION="$OPTARG" ;;    
-    K) DESKTOP_INPUT="$OPTARG"  ;;
-    L) DESKTOP_AUTOSTART="$OPTARG"  ;;
+    i) DOCKERFILE="$OPTARG" ;;
+    v) VERSION="$OPTARG" ;;
+    K) DESKTOP_INPUT="$OPTARG" ;;
+    L) DESKTOP_AUTOSTART="$OPTARG" ;;
     B) DISPLAY_BACKEND_INPUT="$OPTARG" ;;
-    P) PulseAudio="$OPTARG"  ;;
-    g) ENABLE_zh_tz="$OPTARG"  ;; 
-    a) ENABLE_binfmt="$OPTARG" ;; 
+    P) PulseAudio="$OPTARG" ;;
+    t) TIMEZONE="$OPTARG"; TIMEZONE_SET=true ;;
+    l) LOCALE="$OPTARG"; LOCALE_SET=true ;;
+    p) PHOC_SCALE="$OPTARG" ;;
+    g) ENABLE_zh_tz="$OPTARG" ;;
+    a) ENABLE_binfmt="$OPTARG" ;;
     b) ENABLE_yj="$OPTARG" ;;
     c) ENABLE_mesa="$OPTARG" ;;
     d) ENABLE_kfgj="$OPTARG" ;;
     e) ENABLE_zip="$OPTARG" ;;
     f) ENABLE_docker="$OPTARG" ;;
-    h) ENABLE_srf="$OPTARG" ;; 
+    h) ENABLE_srf="$OPTARG" ;;
     n) ENABLE_nosnap="$OPTARG" ;;
-    S) ENABLE_systemd257="$OPTARG" ;; # systemd 257 旧内核兼容
-    C) ENABLE_chrome="$OPTARG" ;; # Google Chrome
-    u) USERNAME="$OPTARG" ;; 
-    A) LEGACY_ANLAND_INPUT="$OPTARG" ;; # 兼容旧参数
-    *) echo "用法: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|Phosh> [-B <x11|anland-wayland|zygone-wayland>]" ; exit 1 ;;
+    S) ENABLE_systemd257="$OPTARG" ;;
+    C) ENABLE_chrome="$OPTARG" ;;
+    F) ENABLE_flatpak="$OPTARG" ;;
+    M) ENABLE_mission_center="$OPTARG" ;;
+    U) ENABLE_usb_manager="$OPTARG" ;;
+    u) USERNAME="$OPTARG" ;;
+    A) LEGACY_ANLAND_INPUT="$OPTARG" ;;
+    *) echo "Usage: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|Phosh> [-B <x11|anland-wayland|zygone-wayland>] [-t <tz>] [-l <locale>] [-p <phoc_scale>] [-F true|false] [-M true|false] [-U true|false]" >&2; exit 1 ;;
   esac
 done
 
-: "${USERNAME:=Gold}"
+: "${USERNAME:=UlasuNoka}"
 : "${ANLAND_RELEASE_REPOSITORY:=Goldzxcbug/droidspaces-package}"
 : "${ANLAND_PACKAGE_REVISION:=}"
+
+if [[ ! "$TIMEZONE" =~ ^[A-Za-z0-9_+/.-]+$ || "$TIMEZONE" == *..* ]]; then
+  echo "Error: invalid timezone '$TIMEZONE'." >&2
+  exit 1
+fi
+case "$LOCALE" in
+  en_US.UTF-8|uk_UA.UTF-8|zh_CN.UTF-8) ;;
+  *) echo "Error: unsupported locale '$LOCALE'." >&2; exit 1 ;;
+esac
+if [[ ! "$PHOC_SCALE" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+  echo "Error: invalid phoc scale '$PHOC_SCALE'." >&2
+  exit 1
+fi
+if [[ "$LOCALE" == "zh_CN.UTF-8" ]]; then
+  ENABLE_zh_tz="true"
+elif [[ "$ENABLE_zh_tz" == "true" ]]; then
+  [[ "$TIMEZONE_SET" == true ]] || TIMEZONE="Asia/Shanghai"
+  [[ "$LOCALE_SET" == true ]] || LOCALE="zh_CN.UTF-8"
+fi
 
 if ! DESKTOP="$(desktop_normalize "${DESKTOP_INPUT:-}")"; then
   echo "错误：-K 桌面名称无效。" >&2
@@ -83,6 +118,12 @@ case "$ENABLE_systemd257" in
 esac
 
 case "$ENABLE_chrome" in true|false) ;; *) echo "错误：-C 只支持 true 或 false。" >&2; exit 1 ;; esac
+case "$ENABLE_flatpak" in true|false) ;; *) echo "Error: -F must be true or false." >&2; exit 1 ;; esac
+case "$ENABLE_mission_center" in true|false) ;; *) echo "Error: -M must be true or false." >&2; exit 1 ;; esac
+case "$ENABLE_usb_manager" in true|false) ;; *) echo "Error: -U must be true or false." >&2; exit 1 ;; esac
+if [[ "$DESKTOP" == none ]]; then
+  DISPLAY_BACKEND="x11"
+fi
 if [[ "$DISPLAY_BACKEND" == x11 && "$DESKTOP" == phosh ]]; then
   DISPLAY_BACKEND="zygone-wayland"
 fi
@@ -129,26 +170,25 @@ if [[ "$DESKTOP" == none && "$DESKTOP_AUTOSTART" == true ]]; then
 fi
 
 echo "========================================================="
-echo " 开始构建项目 : $PREFIX"
-echo " 使用模板文件 : $DOCKERFILE"
-echo " 当前构建版本 : $VERSION"
-echo " 目标构建平台 : $PLATFORM"
-echo " 跨架构 : $ENABLE_binfmt"
-echo " 容器识别部分硬件和网络：$ENABLE_yj"
-echo " Ubuntu nosnap：$ENABLE_nosnap"
-echo " systemd 257 旧内核兼容：$ENABLE_systemd257"
-echo " 安装 Google Chrome：$ENABLE_chrome"
-echo " 桌面：$DESKTOP"
-echo " 显示后端：$DISPLAY_BACKEND"
-echo " 桌面自启动：$DESKTOP_AUTOSTART"
+echo " Build Target   : $PREFIX"
+echo " Dockerfile     : $DOCKERFILE"
+echo " Version        : $VERSION"
+echo " Platform       : $PLATFORM"
+echo " Username       : $USERNAME"
+echo " Timezone/Locale: $TIMEZONE / $LOCALE"
+echo " Desktop        : $DESKTOP (autostart: $DESKTOP_AUTOSTART)"
+echo " Display Backend: $DISPLAY_BACKEND (phoc scale: $PHOC_SCALE)"
+echo " Flatpak        : $ENABLE_flatpak | Mission Center: $ENABLE_mission_center | USB Manager: $ENABLE_usb_manager"
+echo " Chrome         : $ENABLE_chrome | nosnap: $ENABLE_nosnap | binfmt: $ENABLE_binfmt"
+echo " Hardware/NAT   : ${ENABLE_yj:-false} | systemd 257: $ENABLE_systemd257"
 echo "========================================================="
 
-# 为本次构建获取当前发布的 TUI 与安装器。
+# Fetch and verify TUI scripts and installers for this build.
 mkdir -p -- "$REPO_DIR/.build" || exit 1
 TUI_DIR="$(mktemp -d "$REPO_DIR/.build/tui.XXXXXXXX")" || exit 1
 trap 'rm -rf -- "$TUI_DIR"; rm -f -- "$TUI_DIR.lock"' EXIT
 if ! bash "$REPO_DIR/scripts/sync-tui.sh" --output "$TUI_DIR" \
-    --source "${DROIDSPACES_TUI_SOURCE:-github}"; then
+    --source "${DROIDSPACES_TUI_SOURCE:-git}"; then
   exit 1
 fi
 
@@ -158,31 +198,29 @@ if [ -n "$ANLAND_PACKAGE_FAMILY" ]; then
   fi
   ANLAND_RELEASE_TAG="$ANLAND_RESOLVED_RELEASE_TAG"
   ANLAND_PACKAGE_REVISION="$ANLAND_RESOLVED_REVISION"
-  echo " Anland ${ANLAND_PACKAGE_FAMILY^^} 包 Release：$ANLAND_RELEASE_REPOSITORY @ $ANLAND_RELEASE_TAG"
+  echo " Anland ${ANLAND_PACKAGE_FAMILY^^} package Release: $ANLAND_RELEASE_REPOSITORY @ $ANLAND_RELEASE_TAG"
 else
   ANLAND_PACKAGE_REVISION="disabled"
 fi
 
-# 1. 环境初始化（跨架构 QEMU 模式）
-echo "正在初始化 QEMU/binfmt 跨架构支持..."
+# 1. Cross-arch QEMU/binfmt setup
+echo "Initializing QEMU/binfmt support..."
 docker run --privileged --rm tonistiigi/binfmt --install all > /dev/null 2>&1
 
-# 2. 跨平台编译器（Buildx Builder）设置
+# 2. Buildx builder setup
 if ! docker buildx inspect droidspaces-builder >/dev/null 2>&1; then
-    echo "正在创建新的 buildx 构建器: droidspaces-builder"
+    echo "Creating buildx builder: droidspaces-builder"
     docker buildx create --name droidspaces-builder --driver docker-container --use
 else
-    echo "使用已存在的 buildx 构建器: droidspaces-builder"
+    echo "Using existing buildx builder: droidspaces-builder"
     docker buildx use droidspaces-builder
 fi
 
-# 引导启动构建器，确保其处于就绪状态
-docker buildx inspect --bootstrap || echo "警告: 引导失败，尝试继续执行..."
+docker buildx inspect --bootstrap || echo "Warning: bootstrap failed, continuing..."
 
-# 开启严格模式
 set -e
 
-# 3. 核心构建流程
+# 3. Core build pipeline
 TEMP_TAR="custom-${PREFIX}-${DESKTOP}-rootfs.tar"
 if [ "$DESKTOP" = "none" ]; then
   DISPLAY_LABEL="CLI"
@@ -191,11 +229,14 @@ else
 fi
 FINAL_NAME="${PREFIX}-${DESKTOP}-${DISPLAY_LABEL}-Droidspaces-rootfs-${TARGET_ARCH}-${VERSION}.tar.xz"
 
-echo "正在运行 Docker Buildx ($PLATFORM 跨架构模式)..."
+echo "Running Docker Buildx ($PLATFORM cross-arch mode)..."
 
 EXTRA_BUILD_ARGS=()
 if [ -n "$FEDORA_VERSION" ]; then
   EXTRA_BUILD_ARGS+=(--build-arg "FEDORA_VERSION=$FEDORA_VERSION")
+fi
+if [ -n "${USER_PASSWORD:-}" ]; then
+  EXTRA_BUILD_ARGS+=(--secret "id=user_password,env=USER_PASSWORD")
 fi
 
 docker buildx build \
@@ -208,6 +249,9 @@ docker buildx build \
   --build-arg DESKTOP_AUTOSTART="$DESKTOP_AUTOSTART" \
   --build-arg DISPLAY_BACKEND="$DISPLAY_BACKEND" \
   --build-arg PulseAudio="$PulseAudio" \
+  --build-arg TIMEZONE_ARG="$TIMEZONE" \
+  --build-arg LOCALE_ARG="$LOCALE" \
+  --build-arg PHOC_SCALE_ARG="$PHOC_SCALE" \
   --build-arg ENABLE_zh_tz_ARG="$ENABLE_zh_tz" \
   --build-arg ENABLE_binfmt_ARG="$ENABLE_binfmt" \
   --build-arg ENABLE_yj_ARG="$ENABLE_yj" \
@@ -219,16 +263,19 @@ docker buildx build \
   --build-arg ENABLE_nosnap_ARG="$ENABLE_nosnap" \
   --build-arg ENABLE_systemd257_ARG="$ENABLE_systemd257" \
   --build-arg ENABLE_chrome_ARG="$ENABLE_chrome" \
+  --build-arg ENABLE_flatpak_ARG="$ENABLE_flatpak" \
+  --build-arg ENABLE_mission_center_ARG="$ENABLE_mission_center" \
+  --build-arg ENABLE_usb_manager_ARG="$ENABLE_usb_manager" \
   --build-arg ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
   --build-arg ANLAND_PACKAGE_REVISION="$ANLAND_PACKAGE_REVISION" \
   --build-arg USERNAME="$USERNAME" \
   -f "$DOCKERFILE" \
   .
 
-echo "正在写入推荐配置并压缩构建产物..."
+echo "Writing container.config and compressing RootFS..."
 package_rootfs_with_config "$TEMP_TAR" "$FINAL_NAME" "$DESKTOP" "$DISPLAY_BACKEND" \
   "${PulseAudio:-none}" "${ENABLE_docker:-false}" "${ENABLE_mesa:-false}" "${ENABLE_zh_tz:-false}"
 
 echo "========================================================="
-echo " 恭喜！构建成功完成: $FINAL_NAME"
+echo " Build completed: $FINAL_NAME"
 echo "========================================================="

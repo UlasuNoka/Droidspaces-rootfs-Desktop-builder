@@ -2,7 +2,8 @@
 # Fetch the current TUI release and its shared libraries into a build directory.
 set -euo pipefail
 
-readonly REPOSITORY='Goldzxcbug/droidspaces-package'
+readonly REPOSITORY="${DROIDSPACES_TUI_REPOSITORY:-UlasuNoka/droidspaces-package}"
+readonly GIT_REF="${DROIDSPACES_TUI_GIT_REF:-personal}"
 readonly RELEASE_TAG='Gold-bug-tui'
 readonly MANIFEST_NAME='Gold-bug-tui-manifest'
 readonly FILES_NAME='Gold-bug-tui-files'
@@ -15,7 +16,13 @@ readonly MEMBER_LIMIT=128
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 source "$SCRIPT_DIR/lib/release-download.sh"
 OUTPUT="$SCRIPT_DIR/../.build/tui"
-SOURCE="${DROIDSPACES_TUI_SOURCE:-github}"
+if [[ -n "${DROIDSPACES_TUI_SOURCE:-}" ]]; then
+    SOURCE="$DROIDSPACES_TUI_SOURCE"
+elif [[ -n "${DROIDSPACES_TUI_DOWNLOAD_BASE:-}" ]]; then
+    SOURCE='github'
+else
+    SOURCE='git'
+fi
 CHECK=false
 WORK_DIR=''
 BACKUP_DIR=''
@@ -35,16 +42,18 @@ usage() {
     cat <<'HELP'
 Usage: sync-tui.sh [options]
 
-  --output DIRECTORY  Download directory (default: .build/tui in this repository)
-  --source github|cnb Download source (default: DROIDSPACES_TUI_SOURCE or github)
-  --check             Verify the existing download directory without networking
-  -h, --help          Show this help
+  --output DIRECTORY      Download directory (default: .build/tui in this repository)
+  --source git|github|cnb Source mode (default: DROIDSPACES_TUI_SOURCE or git;
+                          defaults to github when DROIDSPACES_TUI_DOWNLOAD_BASE is set)
+  --check                 Verify the existing download directory without networking
+  -h, --help              Show this help
 
-Downloads Gold-bug-tui.tar.gz, checks the release and file manifests, SHA-256,
-file sizes, archive structure and shell syntax, then replaces the output as a
-whole. The output contains the TUI scripts, lib/ and both provenance manifests.
+In git mode, shallow-clones DROIDSPACES_TUI_REPOSITORY (default:
+UlasuNoka/droidspaces-package) at DROIDSPACES_TUI_GIT_REF (default: personal)
+and packages it with its scripts/package-tui.sh. All modes verify manifests,
+SHA-256, file sizes, archive structure and shell syntax before replacing output.
 
-Requires Bash, curl, GNU tar/coreutils, gzip and flock (util-linux).
+Requires Bash, curl (github/cnb) or git (git), GNU tar/coreutils, gzip and flock.
 DROIDSPACES_TUI_DOWNLOAD_BASE overrides the complete release download URL,
 for example http://127.0.0.1:8000 for a local release fixture.
 HELP
@@ -90,7 +99,7 @@ parse_arguments() {
             *) argument_error "unsupported argument: $1" ;;
         esac
     done
-    case "$SOURCE" in github|cnb) ;; *) argument_error "unsupported source: $SOURCE" ;; esac
+    case "$SOURCE" in git|github|cnb) ;; *) argument_error "unsupported source: $SOURCE" ;; esac
 }
 
 cleanup() {
@@ -201,12 +210,12 @@ parse_manifest() {
             die 'release must contain its bootstrap and TUI bundle'
         REVISION="${fields[revision]}"
     else
-        if ((roots == 16)); then
+        if ((roots >= 16)); then
             [[ -n "${seen[droidspaces-zygone.sh]+present}" ]] || die 'bundle is missing droidspaces-zygone.sh'
         elif ((roots == 15)); then
             [[ -z "${seen[droidspaces-zygone.sh]+present}" ]] || die 'bundle is missing a registered TUI script'
         else
-            die 'bundle must contain 15 or 16 registered TUI scripts'
+            die 'bundle must contain at least 15 registered TUI scripts'
         fi
         for name in anland-common.sh anland-archive-common.sh anland-compositor-common.sh; do
             [[ -n "${seen[lib/$name]+present}" ]] || die "bundle is missing shared library: $name"
@@ -323,30 +332,52 @@ main() {
         printf 'Verified %s TUI scripts and libraries at %s (revision %s)\n' "${#ASSETS[@]}" "$OUTPUT" "$REVISION"
         return
     fi
-    require_commands curl
-    if [[ -e "$OUTPUT" ]]; then check_directory_entries "$OUTPUT"; fi
-    case "$SOURCE" in
-        github) DOWNLOAD_BASE="https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG" ;;
-        cnb) DOWNLOAD_BASE="https://cnb.cool/${REPOSITORY,,}/-/releases/download/$RELEASE_TAG" ;;
-    esac
-    DOWNLOAD_BASE="${DROIDSPACES_TUI_DOWNLOAD_BASE:-$DOWNLOAD_BASE}"
-    DOWNLOAD_BASE="${DOWNLOAD_BASE%/}"
-    case "$DOWNLOAD_BASE" in http://?*|https://?*) ;; *) argument_error 'download base must be an HTTP(S) URL' ;; esac
-    [[ "$DOWNLOAD_BASE" != *[$'\r\n\t']* && "$DOWNLOAD_BASE" != *\?* && "$DOWNLOAD_BASE" != *\#* ]] || argument_error 'invalid download base URL'
-    WORK_DIR="$(mktemp -d "$parent/.${OUTPUT##*/}.download.XXXXXXXX")"
-    fetch_file "$MANIFEST_NAME" "$WORK_DIR/$MANIFEST_NAME" "$MANIFEST_LIMIT"
-    parse_manifest "$WORK_DIR/$MANIFEST_NAME" release
-    fetch_file "$BUNDLE_NAME" "$WORK_DIR/$BUNDLE_NAME" "$BUNDLE_SIZE"
-    verify_file "$WORK_DIR/$BUNDLE_NAME" "$BUNDLE_DIGEST" "$BUNDLE_SIZE"
-    validate_bundle_archive "$WORK_DIR/$BUNDLE_NAME" "$WORK_DIR/archive.list"
-    extract_bundle_archive "$WORK_DIR/$BUNDLE_NAME" "$WORK_DIR/unpacked"
-    candidate="$WORK_DIR/unpacked/tui"
-    parse_manifest "$candidate/$FILES_NAME" files "$REVISION"
-    verify_files "$candidate"
-    manifest_after="$WORK_DIR/.manifest-after"
-    fetch_file "$MANIFEST_NAME" "$manifest_after" "$MANIFEST_LIMIT"
-    cmp -s -- "$WORK_DIR/$MANIFEST_NAME" "$manifest_after" || die 'release changed while downloading; retry the build'
-    cp -- "$WORK_DIR/$MANIFEST_NAME" "$candidate/$MANIFEST_NAME"
+    if [[ "$SOURCE" == git ]]; then
+        require_commands git
+        [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || argument_error "invalid git repository: $REPOSITORY"
+        [[ -n "$GIT_REF" && "$GIT_REF" != -* && "$GIT_REF" != *[$'\r\n\t']* ]] || argument_error "invalid git ref: $GIT_REF"
+        WORK_DIR="$(mktemp -d "$parent/.${OUTPUT##*/}.git.XXXXXXXX")"
+        git clone --depth 1 --branch "$GIT_REF" "https://github.com/$REPOSITORY.git" "$WORK_DIR/repo" >&2 || \
+            die "unable to clone https://github.com/$REPOSITORY.git at ref $GIT_REF"
+        local git_rev
+        git_rev="$(git -C "$WORK_DIR/repo" rev-parse HEAD)"
+        mkdir -m 0700 -- "$WORK_DIR/pkg"
+        bash "$WORK_DIR/repo/scripts/package-tui.sh" --output "$WORK_DIR/pkg" --revision "$git_rev" >&2
+        cp -- "$WORK_DIR/pkg/$MANIFEST_NAME" "$WORK_DIR/$MANIFEST_NAME"
+        cp -- "$WORK_DIR/pkg/$BUNDLE_NAME" "$WORK_DIR/$BUNDLE_NAME"
+        parse_manifest "$WORK_DIR/$MANIFEST_NAME" release
+        verify_file "$WORK_DIR/$BUNDLE_NAME" "$BUNDLE_DIGEST" "$BUNDLE_SIZE"
+        validate_bundle_archive "$WORK_DIR/$BUNDLE_NAME" "$WORK_DIR/archive.list"
+        extract_bundle_archive "$WORK_DIR/$BUNDLE_NAME" "$WORK_DIR/unpacked"
+        candidate="$WORK_DIR/unpacked/tui"
+        parse_manifest "$candidate/$FILES_NAME" files "$REVISION"
+        verify_files "$candidate"
+        cp -- "$WORK_DIR/$MANIFEST_NAME" "$candidate/$MANIFEST_NAME"
+    else
+        require_commands curl
+        case "$SOURCE" in
+            github) DOWNLOAD_BASE="https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG" ;;
+            cnb) DOWNLOAD_BASE="https://cnb.cool/${REPOSITORY,,}/-/releases/download/$RELEASE_TAG" ;;
+        esac
+        DOWNLOAD_BASE="${DROIDSPACES_TUI_DOWNLOAD_BASE:-$DOWNLOAD_BASE}"
+        DOWNLOAD_BASE="${DOWNLOAD_BASE%/}"
+        case "$DOWNLOAD_BASE" in http://?*|https://?*) ;; *) argument_error 'download base must be an HTTP(S) URL' ;; esac
+        [[ "$DOWNLOAD_BASE" != *[$'\r\n\t']* && "$DOWNLOAD_BASE" != *\?* && "$DOWNLOAD_BASE" != *\#* ]] || argument_error 'invalid download base URL'
+        WORK_DIR="$(mktemp -d "$parent/.${OUTPUT##*/}.download.XXXXXXXX")"
+        fetch_file "$MANIFEST_NAME" "$WORK_DIR/$MANIFEST_NAME" "$MANIFEST_LIMIT"
+        parse_manifest "$WORK_DIR/$MANIFEST_NAME" release
+        fetch_file "$BUNDLE_NAME" "$WORK_DIR/$BUNDLE_NAME" "$BUNDLE_SIZE"
+        verify_file "$WORK_DIR/$BUNDLE_NAME" "$BUNDLE_DIGEST" "$BUNDLE_SIZE"
+        validate_bundle_archive "$WORK_DIR/$BUNDLE_NAME" "$WORK_DIR/archive.list"
+        extract_bundle_archive "$WORK_DIR/$BUNDLE_NAME" "$WORK_DIR/unpacked"
+        candidate="$WORK_DIR/unpacked/tui"
+        parse_manifest "$candidate/$FILES_NAME" files "$REVISION"
+        verify_files "$candidate"
+        manifest_after="$WORK_DIR/.manifest-after"
+        fetch_file "$MANIFEST_NAME" "$manifest_after" "$MANIFEST_LIMIT"
+        cmp -s -- "$WORK_DIR/$MANIFEST_NAME" "$manifest_after" || die 'release changed while downloading; retry the build'
+        cp -- "$WORK_DIR/$MANIFEST_NAME" "$candidate/$MANIFEST_NAME"
+    fi
     chmod 0755 -- "$candidate" "$candidate/lib" "$candidate"/*.sh
     chmod 0644 -- "$candidate/$MANIFEST_NAME" "$candidate/$FILES_NAME"
     for name in "$candidate"/lib/*.sh; do chmod 0644 -- "$name"; done
@@ -357,7 +388,7 @@ main() {
     fi
     mv -T -- "$candidate" "$OUTPUT"
     PUBLISHED=true
-    printf 'Downloaded %s TUI scripts and libraries from %s to %s (revision %s)\n' "${#ASSETS[@]}" "$SOURCE" "$OUTPUT" "$REVISION"
+    printf 'Synced %s TUI scripts and libraries from %s (%s) to %s (revision %s)\n' "${#ASSETS[@]}" "$SOURCE" "$REPOSITORY" "$OUTPUT" "$REVISION"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi
