@@ -95,9 +95,9 @@ main() {
     case "$ID" in
         debian|ubuntu)
             install_file download-firmware /usr/local/bin/download-firmware
-            install_file bashrc.sh /etc/profile.d/ds-aliases.sh
             ;;
     esac
+    install_file bashrc.sh /etc/profile.d/ds-aliases.sh 0644
 
     for source in "${libraries[@]}"; do
         install_tui_file "lib/${source##*/}" "/usr/local/lib/droidspaces/tui/${source##*/}" 0644
@@ -124,7 +124,7 @@ main() {
     fi
     install_tui_file Gold-bug-tui-manifest /usr/local/share/droidspaces-tui/Gold-bug-tui-manifest 0644
     install_tui_file Gold-bug-tui-files /usr/local/share/droidspaces-tui/Gold-bug-tui-files 0644
-    for name in install-desktop install-fcitx5 configure-desktop configure-chrome; do
+    for name in install-desktop install-flatpak install-fcitx5 configure-desktop configure-chrome; do
         install_file "$name.sh" "/usr/local/sbin/$name"
     done
     install_file start-desktop-session.sh /usr/local/bin/start-desktop-session
@@ -137,10 +137,10 @@ main() {
     if [[ "$DESKTOP_NAME" != none ]]; then
         install_file etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf \
             /etc/pipewire/client.conf.d/90-droidspaces-portal-rt-workaround.conf 0644
-    fi
-    if [[ "$BACKEND" == anland-wayland || "$BACKEND" == zygone-wayland ]]; then
         install_file etc/wireplumber/wireplumber.conf.d/Anland-Audio.conf \
             /etc/wireplumber/wireplumber.conf.d/Anland-Audio.conf 0644
+    fi
+    if [[ "$BACKEND" == anland-wayland || "$BACKEND" == zygone-wayland ]]; then
         if [[ "$DESKTOP_NAME" == niri ]]; then
             install_file etc/niri/default-config.kdl \
                 /usr/local/share/droidspaces/niri/default-config.kdl 0644

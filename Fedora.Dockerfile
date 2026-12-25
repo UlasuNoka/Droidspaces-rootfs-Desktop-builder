@@ -1,10 +1,13 @@
-ARG FEDORA_VERSION=43
+ARG FEDORA_VERSION=44
 FROM fedora:${FEDORA_VERSION} AS customizer
 
 #######################################################
 ARG DESKTOP
 ARG DESKTOP_AUTOSTART
 ARG PulseAudio
+ARG TIMEZONE_ARG=Europe/Kyiv
+ARG LOCALE_ARG=en_US.UTF-8
+ARG PHOC_SCALE_ARG=2.5
 ARG ENABLE_zh_tz_ARG
 ARG ENABLE_binfmt_ARG
 ARG ENABLE_yj_ARG
@@ -16,51 +19,60 @@ ARG ENABLE_srf_ARG
 ARG DISPLAY_BACKEND
 ARG ENABLE_systemd257_ARG
 ARG ENABLE_chrome_ARG=true
+ARG ENABLE_flatpak_ARG=true
+ARG ENABLE_mission_center_ARG=true
+ARG ENABLE_usb_manager_ARG=false
 ARG USERNAME
 ARG ANLAND_RELEASE_REPOSITORY=Goldzxcbug/droidspaces-package
 ARG ANLAND_PACKAGE_REVISION=unknown
 ######################################################
 
-ENV DEBIAN_FRONTEND=noninteractive
-
-# 构建时只读挂载源码，由统一脚本安装所需文件。
+# Mount scripts read-only at build time and install the required files via the unified script.
 RUN --mount=type=bind,source=scripts,target=/run/droidspaces-scripts \
     --mount=type=bind,from=droidspaces-tui,target=/run/droidspaces-tui \
     bash /run/droidspaces-scripts/install-rootfs-tools.sh --tui-dir /run/droidspaces-tui
 
-# Fedora 容器基础镜像默认只解包 en_US 翻译文件，桌面的 zh_CN 翻译会在
-# RPM 安装时被过滤；全局放开全部语言，供所有桌面共用。
-RUN echo '%_install_langs all' > /etc/rpm/macros.image-language-conf && \
+# Configure RPM language filtering dynamically (en:uk by default, adding zh_CN only when requested).
+RUN if [ "$LOCALE_ARG" = "zh_CN.UTF-8" ] || [ "$ENABLE_zh_tz_ARG" = "true" ]; then \
+        echo '%_install_langs en:uk:zh_CN' > /etc/rpm/macros.image-language-conf; \
+    else \
+        echo '%_install_langs en:uk' > /etc/rpm/macros.image-language-conf; \
+    fi && \
     echo "max_parallel_downloads=10" >> /etc/dnf/dnf.conf && \
-    echo "fastestmirror=True" >> /etc/dnf/dnf.conf && \
     echo "defaultyes=True" >> /etc/dnf/dnf.conf
 
 RUN dnf install -y --setopt=install_weak_deps=False \
-    # 核心工具组件
+    # Core utilities
     bash jq dialog util-linux coreutils diffutils file findutils grep sed gawk curl wget ca-certificates bash-completion systemd-udev dbus-daemon systemd systemd-pam systemd-resolved fastfetch \
-    # 用户请求的基础开发/编辑工具
+    # Basic development/editing tools
     git nano sudo \
-    # 网络与 SSH 工具（包含 DHCP 客户端）
+    # Network and SSH tools (including DHCP client)
     openssh-server net-tools iptables iptables-legacy iputils iproute bind-utils dhcp-client systemd-networkd \
-    # 用于系统监控的 procps 进程工具
+    # Process monitoring tools
     procps-ng \
-    # 核心内核模块支持及语言包
-    kmod tzdata tar glibc-locale-source glibc-langpack-en glibc-langpack-zh && \
+    # Core kernel module support and language packs
+    kmod tzdata tar glibc-locale-source glibc-langpack-en glibc-langpack-uk && \
+    if [ "$LOCALE_ARG" = "zh_CN.UTF-8" ] || [ "$ENABLE_zh_tz_ARG" = "true" ]; then \
+        dnf install -y --setopt=install_weak_deps=False glibc-langpack-zh; \
+    fi && \
     /usr/local/sbin/install-desktop "$DESKTOP" && \
     if [ "$ENABLE_srf_ARG" = "true" ]; then \
         /usr/local/sbin/install-fcitx5 install "${ENABLE_zh_tz_ARG:-false}"; \
     fi && \
-    ## 开发工具集成 (可选)
+    if [ "$ENABLE_flatpak_ARG" = "true" ] && [ "$DESKTOP" != "none" ]; then \
+        /usr/local/sbin/install-flatpak "$DESKTOP"; \
+    fi && \
+    ## Development tools (optional)
     if [ "$ENABLE_kfgj_ARG" = "true" ]; then \
         dnf install -y --setopt=install_weak_deps=False \
         gcc gcc-c++ make cmake autoconf automake libtool pkgconf clang llvm python3 python3-pip python3-devel; \
     fi && \
-    ## 压缩工具扩展 (可选)
+    ## Compression tools (optional)
     if [ "$ENABLE_zip_ARG" = "true" ]; then \
         dnf install -y --setopt=install_weak_deps=False \
         zip unzip p7zip p7zip-plugins bzip2 xz tar gzip; \
     fi && \
-    ## docker (可选)
+    ## Docker (optional)
     if [ "$ENABLE_docker_ARG" = "true" ]; then \
         dnf install -y --setopt=install_weak_deps=False \
         moby-engine docker-compose docker-cli; \
@@ -69,15 +81,15 @@ RUN dnf install -y --setopt=install_weak_deps=False \
     dnf clean all && \
     rm -rf /var/cache/dnf
 
-############################################## Anland Wayland 支持 ################################################
+############################################## Anland Wayland Support ################################################
 RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
-        echo "--> [开启] 正在安装 $DESKTOP 的 Anland 包 (${ANLAND_PACKAGE_REVISION})..." && \
+        echo "--> [enabled] Installing Anland packages for $DESKTOP (${ANLAND_PACKAGE_REVISION})..." && \
         ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
         /usr/local/sbin/install-anland-desktop "$DESKTOP" --1 && \
-        echo "--> [开启] $DESKTOP 的 Anland 支持已安装"; \
+        echo "--> [enabled] Anland support installed for $DESKTOP"; \
     fi
 
-# 强制配置使用 iptables-legacy（兼容 Android 内核的硬性要求）
+# Force iptables-legacy (required for Android kernel compatibility)
 RUN ln -sf /usr/sbin/iptables-legacy /usr/sbin/iptables && \
     ln -sf /usr/sbin/ip6tables-legacy /usr/sbin/ip6tables && \
     ln -sf /usr/sbin/iptables-legacy-save /usr/sbin/iptables-save && \
@@ -85,25 +97,23 @@ RUN ln -sf /usr/sbin/iptables-legacy /usr/sbin/iptables && \
     ln -sf /usr/sbin/ip6tables-legacy-save /usr/sbin/ip6tables-save && \
     ln -sf /usr/sbin/ip6tables-legacy-restore /usr/sbin/ip6tables-restore
 
-RUN if [ "$ENABLE_zh_tz_ARG" = "true" ]; then \
-        ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
-        echo "Asia/Shanghai" > /etc/timezone && \
-        echo "LANG=zh_CN.UTF-8" > /etc/locale.conf && \
-        echo "LC_ALL=zh_CN.UTF-8" >> /etc/locale.conf; \
-    else \
-        echo "LANG=en_US.UTF-8" > /etc/locale.conf && \
-        echo "LC_ALL=en_US.UTF-8" >> /etc/locale.conf; \
-    fi && \
-    # 配置 SSH 服务
+RUN TZ_TARGET="${TIMEZONE_ARG:-Europe/Kyiv}" && \
+    if [ ! -f "/usr/share/zoneinfo/${TZ_TARGET}" ]; then TZ_TARGET="UTC"; fi && \
+    ln -sf "/usr/share/zoneinfo/${TZ_TARGET}" /etc/localtime && \
+    echo "${TZ_TARGET}" > /etc/timezone && \
+    echo "LANG=${LOCALE_ARG:-en_US.UTF-8}" > /etc/locale.conf && \
+    # Configure SSH service
     mkdir -p /var/run/sshd && \
     sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin no/' /etc/ssh/sshd_config && \
     sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
-    # 删除默认可能存在的用户并创建新用户
-    (userdel -r debian 2>/dev/null || true) && \
     useradd -m -s /bin/bash ${USERNAME} && echo "${USERNAME}:1234" | chpasswd
 
-# 为所有 Fedora RootFS 安装 Droidspaces USB Manager
-RUN /usr/local/sbin/install-droidspaces-usb-manager --user "${USERNAME}"
+# Optionally install Droidspaces USB Manager
+RUN if [ "$ENABLE_usb_manager_ARG" = "true" ] && [ "$DESKTOP" != "none" ]; then \
+        /usr/local/sbin/install-droidspaces-usb-manager --user "${USERNAME}"; \
+    else \
+        echo "--> [skip] Droidspaces USB Manager disabled"; \
+    fi
 
 # 初始化环境变量文件；桌面专属变量由对应 profile 管理。
 RUN : > /etc/environment
@@ -157,10 +167,10 @@ RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
     fi
 
 # 为 Fedora 43/44/45 桌面镜像默认安装 Mission Center（dnf 托管）
-RUN if [ "$DESKTOP" != "none" ]; then \
+RUN if [ "$ENABLE_mission_center_ARG" = "true" ] && [ "$DESKTOP" != "none" ]; then \
         /usr/local/sbin/install-mission-center --1 --user "${USERNAME}"; \
     else \
-        echo "--> [跳过] 无桌面镜像不安装 Mission Center"; \
+        echo "--> [skip] Mission Center disabled"; \
     fi
 
 # 修复容器内的 DHCP 网络服务配置
@@ -338,10 +348,6 @@ EOF_RUN
 
 COPY scripts/binfmt/qemu-binfmt-register.sh /usr/local/bin/
 COPY scripts/binfmt/qemu-binfmt-register.service /etc/systemd/system/
-RUN if [ "$ENABLE_binfmt_ARG" = "false" ]; then \
-        rm -rf /usr/local/bin/qemu-binfmt-register.sh && \
-        rm -rf /etc/systemd/system/qemu-binfmt-register.service ; \
-    fi
 
 # 注意：Fedora 无法像 Debian 的 dpkg 那样直接添加 amd64 异构架构
 RUN if [ "$ENABLE_binfmt_ARG" = "true" ]; then \
@@ -367,6 +373,7 @@ RUN rm -f \
         /usr/local/sbin/configure-chrome \
         /usr/local/sbin/configure-desktop \
         /usr/local/sbin/install-desktop \
+        /usr/local/sbin/install-flatpak \
         /usr/local/sbin/install-fcitx5 \
         /usr/local/sbin/install-anland-desktop \
         /usr/local/sbin/install-droidspaces-usb-manager \

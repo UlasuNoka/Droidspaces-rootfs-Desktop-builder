@@ -5,6 +5,9 @@ ARG DESKTOP
 ARG DESKTOP_AUTOSTART
 ARG DISPLAY_BACKEND
 ARG PulseAudio
+ARG TIMEZONE_ARG=Europe/Kyiv
+ARG LOCALE_ARG=en_US.UTF-8
+ARG PHOC_SCALE_ARG=2.5
 ARG ENABLE_zh_tz_ARG
 ARG ENABLE_binfmt_ARG
 ARG ENABLE_yj_ARG
@@ -16,6 +19,9 @@ ARG ENABLE_srf_ARG
 ARG ENABLE_nosnap_ARG
 ARG ENABLE_systemd257_ARG
 ARG ENABLE_chrome_ARG=true
+ARG ENABLE_flatpak_ARG=true
+ARG ENABLE_mission_center_ARG=true
+ARG ENABLE_usb_manager_ARG=false
 ARG USERNAME
 ######################################################
 
@@ -71,6 +77,9 @@ RUN apt-get update && \
     if [ "$ENABLE_srf_ARG" = "true" ]; then \
         /usr/local/sbin/install-fcitx5 install "${ENABLE_zh_tz_ARG:-false}"; \
     fi && \
+    if [ "$ENABLE_flatpak_ARG" = "true" ] && [ "$DESKTOP" != "none" ]; then \
+        /usr/local/sbin/install-flatpak "$DESKTOP"; \
+    fi && \
     ## 开发工具集成 (可选)
     if [ "$ENABLE_kfgj_ARG" = "true" ]; then \
         apt-get install -y --no-install-recommends \
@@ -94,19 +103,17 @@ RUN apt-get update && \
 RUN update-alternatives --set iptables /usr/sbin/iptables-legacy && \
     update-alternatives --set ip6tables /usr/sbin/ip6tables-legacy
 
-RUN sed -i '/en_US.UTF-8/s/^# //' /etc/locale.gen && \
-    if [ "$ENABLE_zh_tz_ARG" = "true" ]; then \
-        export DEBIAN_FRONTEND=noninteractive && \
-        ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
-        echo "Asia/Shanghai" > /etc/timezone && \
-        dpkg-reconfigure -f noninteractive tzdata && \
-        sed -i '/zh_CN.UTF-8/s/^# //' /etc/locale.gen && \
-        locale-gen && \
-        update-locale LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8; \
-    else \
-        locale-gen && \
-        update-locale LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8; \
+RUN sed -i '/en_US.UTF-8/s/^# //;/uk_UA.UTF-8/s/^# //' /etc/locale.gen && \
+    if [ "$LOCALE_ARG" = "zh_CN.UTF-8" ] || [ "$ENABLE_zh_tz_ARG" = "true" ]; then \
+        sed -i '/zh_CN.UTF-8/s/^# //' /etc/locale.gen; \
     fi && \
+    locale-gen && \
+    TZ_TARGET="${TIMEZONE_ARG:-Europe/Kyiv}" && \
+    if [ ! -f "/usr/share/zoneinfo/${TZ_TARGET}" ]; then TZ_TARGET="UTC"; fi && \
+    ln -sf "/usr/share/zoneinfo/${TZ_TARGET}" /etc/localtime && \
+    echo "${TZ_TARGET}" > /etc/timezone && \
+    dpkg-reconfigure -f noninteractive tzdata && \
+    update-locale LANG="${LOCALE_ARG:-en_US.UTF-8}" && \
     mkdir -p /var/run/sshd && \
     sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin no/' /etc/ssh/sshd_config && \
     sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
@@ -116,8 +123,12 @@ RUN sed -i '/en_US.UTF-8/s/^# //' /etc/locale.gen && \
     useradd -m -s /bin/bash -G shadow ${USERNAME} && echo "${USERNAME}:1234" | chpasswd && \
     systemctl enable ssh
 
-# 为所有 Ubuntu RootFS 安装 Droidspaces USB Manager
-RUN /usr/local/sbin/install-droidspaces-usb-manager --user "${USERNAME}"
+# Optionally install Droidspaces USB Manager
+RUN if [ "$ENABLE_usb_manager_ARG" = "true" ] && [ "$DESKTOP" != "none" ]; then \
+        /usr/local/sbin/install-droidspaces-usb-manager --user "${USERNAME}"; \
+    else \
+        echo "--> [skip] Droidspaces USB Manager disabled"; \
+    fi
 
 
 # 初始化环境变量文件；桌面专属变量由对应 profile 管理。
@@ -161,10 +172,10 @@ RUN if [ "$ENABLE_chrome_ARG" = "true" ]; then \
     fi
 
 # 桌面镜像默认安装 Mission Center 原生软件包（Droidspaces 容器硬件适配版）。
-RUN if [ "$DESKTOP" != "none" ]; then \
+RUN if [ "$ENABLE_mission_center_ARG" = "true" ] && [ "$DESKTOP" != "none" ]; then \
         /usr/local/sbin/install-mission-center --1 --user "${USERNAME}"; \
     else \
-        echo "--> [跳过] 无桌面镜像不安装 Mission Center"; \
+        echo "--> [skip] Mission Center disabled"; \
     fi
 
 # 修复容器内的 DHCP 网络服务配置
@@ -297,10 +308,6 @@ EOF_RUN
 
 COPY scripts/binfmt/qemu-binfmt-register.sh /usr/local/bin/
 COPY scripts/binfmt/qemu-binfmt-register.service /etc/systemd/system/
-RUN if [ "$ENABLE_binfmt_ARG" = "false" ]; then \
-        rm -rf /usr/local/bin/qemu-binfmt-register.sh && \
-        rm -rf /etc/systemd/system/qemu-binfmt-register.service ; \
-    fi
 
 RUN if [ "$ENABLE_binfmt_ARG" = "true" ]; then \
         chmod +x /usr/local/bin/qemu-binfmt-register.sh && \
@@ -332,6 +339,7 @@ RUN rm -f \
         /usr/local/sbin/configure-chrome \
         /usr/local/sbin/configure-desktop \
         /usr/local/sbin/install-desktop \
+        /usr/local/sbin/install-flatpak \
         /usr/local/sbin/install-fcitx5 \
         /usr/local/sbin/install-anland-desktop \
         /usr/local/sbin/install-droidspaces-usb-manager \

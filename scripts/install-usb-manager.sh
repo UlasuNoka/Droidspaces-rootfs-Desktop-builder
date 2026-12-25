@@ -333,10 +333,12 @@ EOF
     
     cat > /usr/share/applications/usb-manager.desktop <<EOF
 [Desktop Entry]
-Name=USB 管理器
-Name[en]=USB Manager
-Comment=Droidspaces USB 设备管理器
-Comment[en]=Droidspaces USB Device Manager
+Name=USB Manager
+Name[uk]=Менеджер USB
+Name[zh_CN]=USB 管理器
+Comment=Droidspaces USB Device Manager
+Comment[uk]=Менеджер USB-пристроїв Droidspaces
+Comment[zh_CN]=Droidspaces USB 设备管理器
 Exec=/usr/bin/usb-manager
 Icon=${icon_path}
 Terminal=false
