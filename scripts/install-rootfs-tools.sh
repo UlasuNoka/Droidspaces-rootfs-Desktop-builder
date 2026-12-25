@@ -152,6 +152,8 @@ main() {
         if [[ "$DESKTOP_NAME" == gnome ]]; then
             install_file zygone/mdk-touch-shim.c \
                 /usr/local/share/droidspaces/zygone/mdk-touch-shim.c 0644
+            install_file zygone/mutter-touch-queue-fix.c \
+                /usr/local/share/droidspaces/zygone/mutter-touch-queue-fix.c 0644
         fi
     fi
 }

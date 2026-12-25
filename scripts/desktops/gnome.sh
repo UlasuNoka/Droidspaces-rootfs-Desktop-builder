@@ -5,16 +5,25 @@ set -euo pipefail
 source "${ROOTFS_DIR:-}/etc/os-release"
 
 compile_zygone_touch_shim() {
-    local shim_src="$1"
-    local shim_so="$2"
+    local -a specs=("$@")
+    local shim_src shim_so
+    local i
     local compiler=''
 
-    [[ -f "$shim_src" ]] || {
-        echo "缺少 mutter-devkit touch shim 源码：$shim_src" >&2
+    ((${#specs[@]} >= 2 && ${#specs[@]} % 2 == 0)) || {
+        echo "compile_zygone_touch_shim 参数无效，需要成对提供源码与目标 .so" >&2
         return 1
     }
 
-    install -d -m 0755 "$(dirname "$shim_so")"
+    for ((i = 0; i < ${#specs[@]}; i += 2)); do
+        shim_src="${specs[i]}"
+        shim_so="${specs[i + 1]}"
+        [[ -f "$shim_src" ]] || {
+            echo "缺少 mutter-devkit touch shim 源码：$shim_src" >&2
+            return 1
+        }
+        install -d -m 0755 "$(dirname "$shim_so")"
+    done
 
     if command -v gcc >/dev/null 2>&1; then
         compiler=gcc
@@ -24,7 +33,11 @@ compile_zygone_touch_shim() {
 
     if [[ -n "$compiler" ]] &&
        printf '#include <dlfcn.h>\n#include <errno.h>\n' | "$compiler" -E - >/dev/null 2>&1; then
-        "$compiler" -shared -fPIC -O2 -Wall -Wextra -o "$shim_so" "$shim_src" -ldl
+        for ((i = 0; i < ${#specs[@]}; i += 2)); do
+            shim_src="${specs[i]}"
+            shim_so="${specs[i + 1]}"
+            "$compiler" -shared -fPIC -O2 -Wall -Wextra -o "$shim_so" "$shim_src" -ldl
+        done
     else
         (
             set -euo pipefail
@@ -100,15 +113,22 @@ compile_zygone_touch_shim() {
                 exit 1
             fi
 
-            "$compiler" -shared -fPIC -O2 -Wall -Wextra -o "$shim_so" "$shim_src" -ldl
+            for ((i = 0; i < ${#specs[@]}; i += 2)); do
+                shim_src="${specs[i]}"
+                shim_so="${specs[i + 1]}"
+                "$compiler" -shared -fPIC -O2 -Wall -Wextra -o "$shim_so" "$shim_src" -ldl
+            done
         )
     fi
 
-    [[ -s "$shim_so" ]] || {
-        echo "编译 mutter-devkit touch shim 失败：$shim_so" >&2
-        return 1
-    }
-    chmod 0755 "$shim_so"
+    for ((i = 0; i < ${#specs[@]}; i += 2)); do
+        shim_so="${specs[i + 1]}"
+        [[ -s "$shim_so" ]] || {
+            echo "编译 mutter-devkit touch shim 失败：$shim_so" >&2
+            return 1
+        }
+        chmod 0755 "$shim_so"
+    done
 }
 
 configure_zygone_runtime() {
@@ -121,6 +141,8 @@ configure_zygone_runtime() {
     if [[ -x "${rootfs}/usr/libexec/mutter-devkit" || -x "${rootfs}/usr/lib/mutter-devkit" ]]; then
         local shim_src="${rootfs}/usr/local/share/droidspaces/zygone/mdk-touch-shim.c"
         local shim_so="${rootfs}/usr/local/lib/droidspaces/libmdk-touch-shim.so"
+        local queue_fix_src="${rootfs}/usr/local/share/droidspaces/zygone/mutter-touch-queue-fix.c"
+        local queue_fix_so="${rootfs}/usr/local/lib/droidspaces/libmutter-touch-queue-fix.so"
         local exec_start
 
         if [[ -f "$shell_template_unit" ]]; then
@@ -135,14 +157,16 @@ configure_zygone_runtime() {
         fi
 
         if [[ -z "$rootfs" ]]; then
-            compile_zygone_touch_shim "$shim_src" "$shim_so"
+            compile_zygone_touch_shim \
+                "$shim_src" "$shim_so" \
+                "$queue_fix_src" "$queue_fix_so"
         fi
 
         dropin_file="${dropin_dir}/10-zygone-devkit.conf"
         install -d -m 0755 "$dropin_dir"
         cat > "$dropin_file" <<EOF
 [Service]
-Environment=LD_PRELOAD=/usr/local/lib/droidspaces/libmdk-touch-shim.so
+Environment=LD_PRELOAD=/usr/local/lib/droidspaces/libmdk-touch-shim.so:/usr/local/lib/droidspaces/libmutter-touch-queue-fix.so
 ExecStart=
 ExecStart=${exec_start}
 EOF
