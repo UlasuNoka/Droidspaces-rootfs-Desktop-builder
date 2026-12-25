@@ -22,7 +22,7 @@ install_packages() {
             # KWin provides native Wayland input while Fedora's fcitx5-qt6
             # rebuild catches up with an exact qt6-qtbase version requirement.
             case "${DISPLAY_BACKEND:-}:${DESKTOP:-}" in
-                anland-wayland:kde|anland-wayland:kde-mobile|zygone-wayland:kde|zygone-wayland:kde-mobile) optional_qt6=true ;;
+                anland-wayland:kde|anland-wayland:kde-mobile|zygone-wayland:kde|zygone-wayland:kde-mobile|zygone-wayland:phosh) optional_qt6=true ;;
                 *) set -- "$@" fcitx5-qt6 fcitx5-configtool ;;
             esac
             ;;
@@ -36,7 +36,7 @@ install_packages() {
     fi
     "$@"
     if [ "$optional_qt6" = true ]; then
-        dnf install -y --setopt=install_weak_deps=False --skip-broken fcitx5-qt6 fcitx5-configtool
+        dnf install -y --setopt=install_weak_deps=False --skip-broken fcitx5-qt6 fcitx5-configtool || true
         for package in fcitx5-qt6 fcitx5-configtool; do
             if ! rpm -q --quiet "$package"; then
                 printf 'install-fcitx5: warning: skipped %s due to unresolved dependencies\n' "$package" >&2

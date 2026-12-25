@@ -66,20 +66,25 @@ configure_environment() {
     configure_zygone_runtime
 }
 
-install_apt() {
-    if [[ "${DISPLAY_BACKEND:-}" != zygone-wayland ]]; then
-        echo "Phosh 在 $ID ${VERSION_ID:-} 上仅支持 zygone-wayland 显示后端。" >&2
-        return 1
-    fi
+mask_systemd_units() {
+    local unit
+    for unit in phosh.service ModemManager.service; do
+        if [[ -e "/lib/systemd/system/${unit}" || -e "/usr/lib/systemd/system/${unit}" ]]; then
+            systemctl --root=/ disable "$unit" >/dev/null 2>&1 || true
+            systemctl --root=/ mask "$unit" >/dev/null 2>&1 || true
+        fi
+    done
+}
 
+install_apt() {
     local -a packages=(
         dbus-x11 dbus-user-session
         fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
         phosh phoc phosh-mobile-tweaks phosh-plugins
         gnome-session-bin gnome-session-common gnome-settings-daemon gnome-control-center
-        feedbackd slurp wlr-randr
+        feedbackd grim slurp wlr-randr wl-clipboard
         gnome-console nautilus gnome-text-editor eog evince file-roller gnome-calculator
-        gnome-keyring libpam-gnome-keyring polkitd upower
+        gnome-keyring libpam-gnome-keyring polkitd pkexec upower
         pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
         mesa-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark
         wayland-utils xwayland xdg-user-dirs
@@ -88,7 +93,7 @@ install_apt() {
         libcanberra-pulse sound-theme-freedesktop gnome-backgrounds
     )
 
-    case "$ID:$VERSION_ID" in
+    case "${ID:-}:${VERSION_ID:-}" in
         debian:13)
             packages+=(
                 squeekboard
@@ -108,24 +113,58 @@ install_apt() {
             fi
             ;;
         *)
-            echo "Phosh 不支持当前系统：$ID $VERSION_ID" >&2
+            echo "Phosh 不支持当前系统：${ID:-unknown} ${VERSION_ID:-}" >&2
             return 1
             ;;
     esac
 
     apt-get install -y --no-install-recommends "${packages[@]}"
+}
 
-    if [[ -e /lib/systemd/system/phosh.service || -e /usr/lib/systemd/system/phosh.service ]]; then
-        systemctl --root=/ disable phosh.service >/dev/null 2>&1 || true
-        systemctl --root=/ mask phosh.service >/dev/null 2>&1 || true
+install_fedora() {
+    case "${VERSION_ID:-}" in
+        43|44|45) ;;
+        *)
+            echo "Phosh 不支持 Fedora ${VERSION_ID:-unknown}" >&2
+            return 1
+            ;;
+    esac
+
+    local -a packages=(
+        dbus-x11 libdisplay-info
+        google-noto-sans-fonts google-noto-sans-cjk-fonts google-noto-color-emoji-fonts
+        phosh phoc phosh-mobile-settings stevia stevia-phosh-osk-provider
+        gnome-session gnome-settings-daemon gnome-control-center
+        feedbackd grim slurp wlr-randr wl-clipboard
+        gnome-console nautilus gnome-text-editor loupe papers file-roller gnome-calculator
+        gnome-keyring gnome-keyring-pam polkit upower
+        pipewire pipewire-alsa pipewire-pulseaudio wireplumber pulseaudio-utils
+        glx-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark
+        wayland-utils xorg-x11-server-Xwayland xdg-user-dirs
+        xdg-desktop-portal xdg-desktop-portal-gtk
+        gstreamer1-plugins-base gstreamer1-plugins-good
+        libcanberra sound-theme-freedesktop gnome-backgrounds
+        adwaita-icon-theme adwaita-cursor-theme
+    )
+    if dnf -q list --available xdg-desktop-portal-phosh >/dev/null 2>&1; then
+        packages+=(xdg-desktop-portal-phosh)
     fi
+
+    dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
 }
 
 install_profile() {
-    case "$ID" in
+    if [[ "${DISPLAY_BACKEND:-}" != zygone-wayland ]]; then
+        echo "Phosh 在 ${ID:-unknown} ${VERSION_ID:-} 上仅支持 zygone-wayland 显示后端。" >&2
+        return 1
+    fi
+
+    case "${ID:-}" in
         debian|ubuntu) install_apt ;;
-        *) echo "Phosh 不支持当前发行版：$ID" >&2; return 1 ;;
+        fedora) install_fedora ;;
+        *) echo "Phosh 不支持当前发行版：${ID:-unknown}" >&2; return 1 ;;
     esac
+    mask_systemd_units
 }
 
 case "${1:-install}" in

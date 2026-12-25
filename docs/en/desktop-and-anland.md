@@ -12,7 +12,7 @@ When `desktop_autostart` is enabled, the RootFS installs `desktop-session.servic
 | KDE + Anland Wayland / Zygone | `startplasma-wayland` |
 | KDE Mobile + Anland Wayland / Zygone | `startplasmamobile` |
 | GNOME + Anland Wayland / Zygone | `gnome-session --session=gnome` |
-| Phosh + Zygone (Debian 13, Ubuntu 26) | `start-desktop-session` |
+| Phosh + Zygone (Debian 13, Ubuntu 26, Fedora 43/44/45) | `start-desktop-session` |
 | Anland Next | `/usr/bin/anland-session` |
 | Niri + Anland Wayland | `/usr/bin/niri-anland` |
 | Niri + Zygone (Fedora 43/44/45, Arch) | `start-desktop-session` |
@@ -55,7 +55,7 @@ Start the container and log in as the normal user. For KDE run `startplasma-wayl
 The `zygone-wayland` display backend runs stock Wayland desktops and compositors directly from official ARM64 distribution repositories (no third-party COPR/AUR and no Anland patched packages):
 
 - `KDE`, `KDE mobile`, `GNOME`: Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch.
-- `Phosh`: Debian 13 (`squeekboard`) and Ubuntu 26 (`phosh-osk-stevia`), `zygone-wayland` only.
+- `Phosh`: Debian 13 (`squeekboard`), Ubuntu 26 (`phosh-osk-stevia`), and Fedora 43/44/45 (`stevia`), `zygone-wayland` only.
 - `Niri`: Fedora 43/44/45 and Arch (upstream `niri` + `xwayland-satellite` with default `config.kdl`).
 - `Hyprland`: Arch (official `extra` repo `hyprland` + `xdg-desktop-portal-hyprland` + `xorg-xwayland`).
 - Debian 13/Ubuntu 26 lack official apt `niri`/`hyprland` packages and Fedora 43–45 orphaned `hyprland` in official repos, so those combinations are intentionally omitted.
@@ -72,7 +72,7 @@ The `zygone-wayland` display backend runs stock Wayland desktops and compositors
 4. **Returning to Android and re-entering**: Use the Zygone menu/gesture to return to Android while keeping the desktop session alive, then run `zygone show` on the host to re-enter the desktop.
 5. **Scaling and orientation**: Adjust display scaling in the Zygone menu; do **not** rotate the screen inside KDE/GNOME display settings. For `Phosh` (`phoc`), keep Zygone Zoom at `100%` and adjust scaling via `/etc/phosh/phoc.ini` (defaults to `scale = 2` on `[output:WL-1]`) or live with `wlr-randr --output WL-1 --scale <N>`.
 6. **GNOME runtime mode**: GNOME 49/50 (Ubuntu 26, Fedora 43/44/45, Arch) launches via a systemd user drop-in with `gnome-shell --devkit` and preloads the `mutter-devkit` touch shim (`/usr/local/lib/droidspaces/libmdk-touch-shim.so`) so touch, pointer, and keyboard remain active simultaneously; Debian 13 (GNOME 48) uses a drop-in with `gnome-shell --nested --wayland`.
-7. **Phosh runtime mode**: Starts `/usr/bin/phosh-session` with `WLR_BACKENDS=wayland` and `GDMSESSION=phosh` (boots unlocked with idle lock disabled via GSettings override). Keeping `enable_srf=false` is recommended when relying on Phosh's native touch OSK (`squeekboard`/`phosh-osk-stevia`).
+7. **Phosh runtime mode**: Starts `/usr/bin/phosh-session` with `WLR_BACKENDS=wayland` and `GDMSESSION=phosh` (boots unlocked with idle lock disabled via GSettings override). Keeping `enable_srf=false` is recommended when relying on Phosh's native touch OSK (`squeekboard`/`phosh-osk-stevia`/`stevia`).
 8. **In-container Zygone control and backend switching**: Run `droidspaces-tui` (`[2]` opens Zygone controls on `zygone-wayland`; `[B]` switches display backends) or run `droidspaces-zygone` directly:
 
    ```bash

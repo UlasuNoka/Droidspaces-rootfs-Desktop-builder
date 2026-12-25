@@ -131,7 +131,7 @@ desktop_target_supported() {
             case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
         phosh)
-            case "$target" in Debian-13|Ubuntu-26) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45) return 0 ;; *) return 1 ;; esac
             ;;
         anland-next)
             case "$target" in
@@ -176,7 +176,7 @@ desktop_backend_supported() {
             esac
             ;;
         phosh:zygone-wayland)
-            case "$target" in Debian-13|Ubuntu-26) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45) return 0 ;; *) return 1 ;; esac
             ;;
         anland-next:anland-wayland)
             case "$target" in

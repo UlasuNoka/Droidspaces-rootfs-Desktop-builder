@@ -102,7 +102,7 @@ if [[ "$desktop" == phosh ]]; then
         echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
         exit 1
     fi
-    if [[ ! "${ID:-}" =~ ^(debian|ubuntu)$ ]]; then
+    if [[ ! "${ID:-}" =~ ^(debian|ubuntu|fedora)$ ]]; then
         echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown})" >&2
         exit 1
     fi

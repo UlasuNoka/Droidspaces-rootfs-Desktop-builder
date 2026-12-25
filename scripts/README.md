@@ -12,7 +12,7 @@
 | `install-desktop.sh`、`desktops/*.sh` | RootFS 构建环境 | 按稳定 slug 分发桌面 profile，并维护软件包集合和桌面专属环境变量。 |
 | `configure-desktop.sh` | RootFS 构建环境 | 写入桌面/显示后端配置，调用 profile 环境配置并按需安装统一自启动服务。 |
 | `configure-chrome.sh` | RootFS 构建环境 | 在所有支持 Chrome 的镜像中安装 Chrome；Wayland 后端（`anland-wayland` 与 `zygone-wayland`）镜像共用硬件加速启动包装器、`droidspaces-gbm` 和桌面入口覆写。仅在 `enable_chrome=true`（命令行 `-C true`）时由 Dockerfile 调用，设为 `false` 时整个脚本跳过，产物不含任何 Chrome 文件。 |
-| `start-desktop-session.sh` | Linux 容器 | 根据 `/etc/droidspaces-desktop.conf` 启动实际桌面会话；`zygone-wayland` 后端支持 `kde`、`kde-mobile`、`gnome`、`niri`、`hyprland`，并自动等待 `/run/zygone/wayland-0` 就绪及加载 `/run/zygone/env`。 |
+| `start-desktop-session.sh` | Linux 容器 | 根据 `/etc/droidspaces-desktop.conf` 启动实际桌面会话；`zygone-wayland` 后端支持 `kde`、`kde-mobile`、`gnome`、`phosh`、`niri`、`hyprland`，并自动等待 `/run/zygone/wayland-0` 就绪及加载 `/run/zygone/env`。 |
 | `install-anland-desktop.sh` | RootFS 构建环境 | 根据桌面 slug 分发到 KDE、GNOME、Niri、Hyprland、Mango、Denial 或 Anland Next 安装器。 |
 | `lib/anland-build.sh` | RootFS 构建宿主 | 为 native/QEMU 构建统一解析 Anland 包族、Release tag 和 revision。 |
 | `sync-tui.sh` | 开发与构建环境 | 从 `Gold-bug-tui` Release 下载并解压 TUI 压缩包，校验清单、摘要、大小、归档结构和脚本语法。 |
