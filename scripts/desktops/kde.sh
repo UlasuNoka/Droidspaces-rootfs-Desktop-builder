@@ -52,7 +52,9 @@ need_zh_packs() {
 
 install_apt() {
     local -a packages=()
-    case "$ID:$VERSION_ID" in
+    local version_codename="${VERSION_CODENAME:-}"
+    version_codename="${version_codename,,}"
+    case "${ID:-}:${VERSION_ID:-${version_codename}}" in
         debian:13)
             packages=(
                 dbus-x11 x11-xserver-utils fonts-noto-core fonts-noto-color-emoji kde-plasma-desktop pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin-x11 kwin-wayland upower konsole
@@ -60,6 +62,18 @@ install_apt() {
                 kfind filelight glmark2 vkmark systemsettings kde-config-screenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
                 kimageformat6-plugins webext-plasma-browser-integration libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good sound-theme-freedesktop
                 pkexec wl-clipboard breeze-icon-theme breeze-gtk-theme polkit-kde-agent-1 gwenview okular spectacle kcalc
+            )
+            if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+                packages+=(firefox-esr)
+            fi
+            ;;
+        debian:14*|debian:forky|debian:testing)
+            packages=(
+                dbus-x11 x11-xserver-utils fonts-noto-core fonts-noto-color-emoji kde-plasma-desktop pipewire pipewire-alsa pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-kde powerdevil kscreen plasma-pa ark kwin-wayland upower konsole
+                dolphin kate kinfocenter mesa-utils pulseaudio-utils vulkan-tools desktop-base dbus-user-session aha clinfo dmidecode libdisplay-info-bin wayland-utils xwayland xserver-xorg
+                kfind filelight glmark2 systemsettings kde-config-screenlocker kio-extras xdg-user-dirs dolphin-plugins ffmpegthumbs kdegraphics-thumbnailers
+                kimageformat6-plugins webext-plasma-browser-integration libcanberra-pulse gstreamer1.0-plugins-base gstreamer1.0-plugins-good sound-theme-freedesktop
+                pkexec wl-clipboard breeze-icon-theme breeze-gtk-theme polkit-kde-agent-1 gwenview okular kde-spectacle kcalc
             )
             if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
                 packages+=(firefox-esr)
@@ -86,7 +100,7 @@ install_apt() {
             )
             ;;
         *)
-            echo "KDE 不支持当前系统：$ID $VERSION_ID" >&2
+            echo "KDE 不支持当前系统：${ID:-unknown} ${VERSION_ID:-${VERSION_CODENAME:-}}" >&2
             return 1
             ;;
     esac
@@ -103,14 +117,14 @@ install_fedora() {
     local settings_package=systemsettings
     local -a x11_session_packages=(plasma-workspace-x11 kwin-x11)
 
-    case "$VERSION_ID" in
+    case "${VERSION_ID:-}" in
         43|44) ;;
         45)
             settings_package=plasma-systemsettings
             # Fedora 45 Plasma 6.8 replaces the old X11 session packages.
             x11_session_packages=()
             ;;
-        *) echo "KDE 不支持 Fedora $VERSION_ID" >&2; return 1 ;;
+        *) echo "KDE 不支持 Fedora ${VERSION_ID:-}" >&2; return 1 ;;
     esac
 
     local -a packages=(

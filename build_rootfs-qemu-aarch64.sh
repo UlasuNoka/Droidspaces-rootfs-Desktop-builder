@@ -127,10 +127,6 @@ fi
 if [[ "$DISPLAY_BACKEND" == x11 && "$DESKTOP" == phosh ]]; then
   DISPLAY_BACKEND="zygone-wayland"
 fi
-if [[ "$DISPLAY_BACKEND" == x11 && ( "$DESKTOP" == kde-mobile || "$DESKTOP" == gnome || "$DESKTOP" == anland-next || \
-      "$DESKTOP" == niri || "$DESKTOP" == hyprland || "$DESKTOP" == mango || "$DESKTOP" == denial ) ]]; then
-  DISPLAY_BACKEND="anland-wayland"
-fi
 # 校验：检查是否传递了构建目标或 Dockerfile 模板文件
 if [ -z "$DOCKERFILE" ]; then
     echo "错误：必须使用 -i 参数指定构建目标或模板文件。"
@@ -148,8 +144,15 @@ if [ ! -f "$DOCKERFILE" ]; then
     exit 1
 fi
 
-if [[ "$DISPLAY_BACKEND" == x11 && ( "$PREFIX" == Fedora-45 || "$PREFIX" == Arch ) && "$DESKTOP" == kde ]]; then
-  DISPLAY_BACKEND="anland-wayland"
+if [[ "$DISPLAY_BACKEND" == x11 ]]; then
+  case "$PREFIX:$DESKTOP" in
+    Debian-Testing:kde|Debian-Testing:kde-mobile|Debian-Testing:gnome)
+      DISPLAY_BACKEND="zygone-wayland"
+      ;;
+    Fedora-45:kde|Arch:kde|*:kde-mobile|*:gnome|*:anland-next|*:niri|*:hyprland|*:mango|*:denial)
+      DISPLAY_BACKEND="anland-wayland"
+      ;;
+  esac
 fi
 if [[ "$DISPLAY_BACKEND" == anland-wayland || "$DISPLAY_BACKEND" == zygone-wayland ]]; then
   PulseAudio="none"

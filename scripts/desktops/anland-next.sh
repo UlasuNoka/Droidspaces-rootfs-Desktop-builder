@@ -60,7 +60,7 @@ install_apt() {
     if need_zh_packs; then
         packages+=(fonts-noto-cjk)
     fi
-    case "$ID:$VERSION_ID" in
+    case "${ID:-}:${VERSION_ID:-}" in
         debian:13) ;;
         ubuntu:26.04)
             packages+=(libpam-systemd libpam-modules libpam-kwallet5 qt6-translations-l10n)
@@ -69,7 +69,7 @@ install_apt() {
             fi
             ;;
         *)
-            echo "Anland Next 不支持当前系统：$ID $VERSION_ID" >&2
+            echo "Anland Next 不支持当前系统：${ID:-unknown} ${VERSION_ID:-}" >&2
             return 1
             ;;
     esac
@@ -77,9 +77,9 @@ install_apt() {
 }
 
 install_fedora() {
-    case "$VERSION_ID" in
+    case "${VERSION_ID:-}" in
         43|44|45) ;;
-        *) echo "Anland Next 不支持 Fedora $VERSION_ID" >&2; return 1 ;;
+        *) echo "Anland Next 不支持 Fedora ${VERSION_ID:-}" >&2; return 1 ;;
     esac
 
     local -a packages=(

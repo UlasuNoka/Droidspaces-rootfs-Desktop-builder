@@ -322,7 +322,7 @@ jobs:
 
             if [ "$DISPLAY_BACKEND" = "x11" ]; then
               case "$TARGET:$DESKTOP" in
-                *:phosh)
+                *:phosh|Debian-Testing:kde|Debian-Testing:kde-mobile|Debian-Testing:gnome)
                   DISPLAY_BACKEND="zygone-wayland"
                   ;;
                 Fedora-45:kde|Arch:kde|*:kde-mobile|*:gnome|*:anland-next|*:niri|*:hyprland|*:mango|*:denial)

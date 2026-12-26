@@ -51,12 +51,12 @@ display_backend_label() {
 }
 
 known_targets() {
-    printf '%s\n' Arch Debian-13 Fedora-43 Fedora-44 Fedora-45 Ubuntu-24 Ubuntu-25 Ubuntu-26
+    printf '%s\n' Arch Debian-13 Debian-Testing Fedora-43 Fedora-44 Fedora-45 Ubuntu-24 Ubuntu-25 Ubuntu-26
 }
 
 target_is_known() {
     case "${1:-}" in
-        Debian-13|Ubuntu-24|Ubuntu-25|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
+        Debian-13|Debian-Testing|Ubuntu-24|Ubuntu-25|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -123,15 +123,15 @@ desktop_target_supported() {
         none|kde) return 0 ;;
         kde-mobile)
             case "$target" in
-                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
+                Debian-13|Debian-Testing|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
                 *) return 1 ;;
             esac
             ;;
         gnome)
-            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Debian-Testing|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
         phosh)
-            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Debian-Testing|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45) return 0 ;; *) return 1 ;; esac
             ;;
         anland-next)
             case "$target" in
@@ -171,12 +171,12 @@ desktop_backend_supported() {
             ;;
         kde:zygone-wayland|kde-mobile:zygone-wayland|gnome:zygone-wayland)
             case "$target" in
-                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
+                Debian-13|Debian-Testing|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
                 *) return 1 ;;
             esac
             ;;
         phosh:zygone-wayland)
-            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Debian-Testing|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45) return 0 ;; *) return 1 ;; esac
             ;;
         anland-next:anland-wayland)
             case "$target" in

@@ -13,6 +13,7 @@ on:
           - Fedora-43
           - Fedora-45
           - Debian-13
+          - Debian-Testing
           - Ubuntu-26
           - Ubuntu-24
           - Ubuntu-25

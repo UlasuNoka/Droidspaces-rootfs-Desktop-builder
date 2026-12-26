@@ -251,9 +251,9 @@ install_apt() {
         gnome-terminal gnome-text-editor nautilus gnome-tweaks
         gnome-keyring libpam-gnome-keyring polkitd pkexec upower
         pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
-        mesa-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark
+        mesa-utils vulkan-tools aha clinfo dmidecode glmark2
         wayland-utils wl-clipboard xwayland xdg-user-dirs xdg-user-dirs-gtk xdg-desktop-portal-gnome xdg-desktop-portal-gtk
-        adwaita-icon-theme file-roller evince eog gnome-calculator gnome-disk-utility
+        adwaita-icon-theme file-roller gnome-calculator gnome-disk-utility
         gstreamer1.0-plugins-base gstreamer1.0-plugins-good
         libcanberra-pulse sound-theme-freedesktop
     )
@@ -261,12 +261,24 @@ install_apt() {
         packages+=(fonts-noto-cjk)
     fi
 
-    case "$ID:$VERSION_ID" in
+    local version_codename="${VERSION_CODENAME:-}"
+    version_codename="${version_codename,,}"
+    case "${ID:-}:${VERSION_ID:-${version_codename}}" in
         debian:13)
-            packages+=(desktop-base gnome firefox-esr gnome-music)
+            packages+=(vkmark evince eog desktop-base gnome firefox-esr gnome-music)
+            ;;
+        debian:14*|debian:forky|debian:testing)
+            packages+=(papers loupe desktop-base gnome-backgrounds)
+            if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+                packages+=(firefox-esr)
+            fi
+            if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+                packages+=(mutter-dev-bin)
+            fi
             ;;
         ubuntu:26.04)
             packages+=(
+                vkmark evince eog
                 ubuntu-settings ubuntu-wallpapers
                 yaru-theme-gnome-shell yaru-theme-gtk yaru-theme-icon yaru-theme-sound
             )
@@ -278,14 +290,14 @@ install_apt() {
             fi
             ;;
         *)
-            echo "GNOME 不支持当前系统：$ID $VERSION_ID" >&2
+            echo "GNOME 不支持当前系统：${ID:-unknown} ${VERSION_ID:-${VERSION_CODENAME:-}}" >&2
             return 1
             ;;
     esac
 
     apt-get install -y --no-install-recommends "${packages[@]}"
 
-    if [[ "$ID:$VERSION_ID" == debian:13 ]]; then
+    if [[ "${ID:-}:${VERSION_ID:-}" == debian:13 ]]; then
         systemctl --root=/ disable gdm3.service display-manager.service
         systemctl --root=/ mask gdm3.service display-manager.service
         # Debian 13 的 gnome 元包通过 gnome-core 硬依赖 gnome-system-monitor；
@@ -353,9 +365,9 @@ install_profile() {
 }
 
 install_fedora() {
-    case "$VERSION_ID" in
+    case "${VERSION_ID:-}" in
         43|44|45) ;;
-        *) echo "GNOME 不支持 Fedora $VERSION_ID" >&2; return 1 ;;
+        *) echo "GNOME 不支持 Fedora ${VERSION_ID:-}" >&2; return 1 ;;
     esac
 
     local -a packages=(

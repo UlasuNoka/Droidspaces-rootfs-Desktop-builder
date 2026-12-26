@@ -88,10 +88,10 @@ install_apt() {
         phosh phoc phosh-mobile-tweaks phosh-plugins
         gnome-session-bin gnome-session-common gnome-settings-daemon gnome-control-center
         feedbackd grim slurp wlr-randr wl-clipboard
-        gnome-console nautilus gnome-text-editor eog evince file-roller gnome-calculator
+        gnome-console nautilus gnome-text-editor eog file-roller gnome-calculator
         gnome-keyring libpam-gnome-keyring polkitd pkexec upower
         pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
-        mesa-utils vulkan-tools aha clinfo dmidecode glmark2 vkmark
+        mesa-utils vulkan-tools aha clinfo dmidecode glmark2
         wayland-utils xwayland xdg-user-dirs xdg-user-dirs-gtk
         xdg-desktop-portal xdg-desktop-portal-phosh xdg-desktop-portal-gtk
         gstreamer1.0-plugins-base gstreamer1.0-plugins-good
@@ -101,10 +101,24 @@ install_apt() {
         packages+=(fonts-noto-cjk)
     fi
 
-    case "${ID:-}:${VERSION_ID:-}" in
+    local version_codename="${VERSION_CODENAME:-}"
+    version_codename="${version_codename,,}"
+    case "${ID:-}:${VERSION_ID:-${version_codename}}" in
         debian:13)
             packages+=(
+                evince vkmark
                 squeekboard
+                phosh-mobile-settings
+                adwaita-icon-theme
+            )
+            if [[ "${ENABLE_chrome_ARG:-true}" != true ]]; then
+                packages+=(firefox-esr)
+            fi
+            ;;
+        debian:14*|debian:forky|debian:testing)
+            packages+=(
+                papers
+                phosh-osk-stevia
                 phosh-mobile-settings
                 adwaita-icon-theme
             )
@@ -114,6 +128,7 @@ install_apt() {
             ;;
         ubuntu:26.04)
             packages+=(
+                evince vkmark
                 phosh-osk-stevia
                 adwaita-icon-theme
                 ubuntu-settings ubuntu-wallpapers

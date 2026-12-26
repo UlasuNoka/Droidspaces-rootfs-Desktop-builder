@@ -87,8 +87,10 @@ install_apt() {
         packages+=(fonts-noto-cjk)
     fi
 
-    case "$ID:$VERSION_ID" in
-        debian:13)
+    local version_codename="${VERSION_CODENAME:-}"
+    version_codename="${version_codename,,}"
+    case "${ID:-}:${VERSION_ID:-${version_codename}}" in
+        debian:13|debian:14*|debian:forky|debian:testing)
             packages+=(gwenview okular)
             if apt-cache show qmlkonsole >/dev/null 2>&1; then
                 packages+=(qmlkonsole)
@@ -117,7 +119,7 @@ install_apt() {
             fi
             ;;
         *)
-            echo "KDE mobile 不支持当前系统：$ID $VERSION_ID" >&2
+            echo "KDE mobile 不支持当前系统：${ID:-unknown} ${VERSION_ID:-${VERSION_CODENAME:-}}" >&2
             return 1
             ;;
     esac
@@ -128,10 +130,10 @@ install_apt() {
 
 install_fedora() {
     local settings_package=systemsettings
-    case "$VERSION_ID" in
+    case "${VERSION_ID:-}" in
         43|44) ;;
         45) settings_package=plasma-systemsettings ;;
-        *) echo "KDE mobile 不支持 Fedora $VERSION_ID" >&2; return 1 ;;
+        *) echo "KDE mobile 不支持 Fedora ${VERSION_ID:-}" >&2; return 1 ;;
     esac
 
     local -a packages=(
