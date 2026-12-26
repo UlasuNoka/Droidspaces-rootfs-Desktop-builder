@@ -143,6 +143,8 @@ configure_zygone_runtime() {
         local shim_so="${rootfs}/usr/local/lib/droidspaces/libmdk-touch-shim.so"
         local queue_fix_src="${rootfs}/usr/local/share/droidspaces/zygone/mutter-touch-queue-fix.c"
         local queue_fix_so="${rootfs}/usr/local/lib/droidspaces/libmutter-touch-queue-fix.so"
+        local refresh_fix_src="${rootfs}/usr/local/share/droidspaces/zygone/mutter-virtual-refresh-fix.c"
+        local refresh_fix_so="${rootfs}/usr/local/lib/droidspaces/libmutter-virtual-refresh-fix.so"
         local exec_start
 
         if [[ -f "$shell_template_unit" ]]; then
@@ -159,14 +161,15 @@ configure_zygone_runtime() {
         if [[ -z "$rootfs" ]]; then
             compile_zygone_touch_shim \
                 "$shim_src" "$shim_so" \
-                "$queue_fix_src" "$queue_fix_so"
+                "$queue_fix_src" "$queue_fix_so" \
+                "$refresh_fix_src" "$refresh_fix_so"
         fi
 
         dropin_file="${dropin_dir}/10-zygone-devkit.conf"
         install -d -m 0755 "$dropin_dir"
         cat > "$dropin_file" <<EOF
 [Service]
-Environment=LD_PRELOAD=/usr/local/lib/droidspaces/libmdk-touch-shim.so:/usr/local/lib/droidspaces/libmutter-touch-queue-fix.so
+Environment=LD_PRELOAD=/usr/local/lib/droidspaces/libmdk-touch-shim.so:/usr/local/lib/droidspaces/libmutter-touch-queue-fix.so:/usr/local/lib/droidspaces/libmutter-virtual-refresh-fix.so
 ExecStart=
 ExecStart=${exec_start}
 EOF
