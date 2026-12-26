@@ -71,6 +71,11 @@ on:
           - "3"
           - "1.5"
           - "1"
+      gnome_refresh_rate:
+        description: GNOME Zygone virtual refresh rate in Hz (30-240, e.g. 60, 90, 120)
+        required: false
+        type: string
+        default: "60"
       timezone:
         description: System timezone (IANA name, e.g. Europe/Kyiv)
         required: true
@@ -182,6 +187,7 @@ jobs:
       desktop_autostart: ${{ inputs.desktop_autostart }}
       display_backend: ${{ inputs.display_backend }}
       phoc_scale: ${{ inputs.phoc_scale }}
+      gnome_refresh_rate: ${{ inputs.gnome_refresh_rate }}
       timezone: ${{ inputs.timezone }}
       locale: ${{ inputs.locale }}
       PulseAudio: ${{ inputs.PulseAudio }}

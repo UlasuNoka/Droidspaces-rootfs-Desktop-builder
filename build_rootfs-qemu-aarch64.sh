@@ -22,10 +22,11 @@ DISPLAY_BACKEND_INPUT="zygone-wayland"
 TIMEZONE="${TIMEZONE:-Europe/Kyiv}"
 LOCALE="${LOCALE:-en_US.UTF-8}"
 PHOC_SCALE="${PHOC_SCALE:-2.5}"
+GNOME_REFRESH_RATE="${GNOME_REFRESH_RATE:-60}"
 TIMEZONE_SET=false
 LOCALE_SET=false
 # Parse build flags (-i Dockerfile/target, -v version, etc.)
-while getopts "i:v:K:L:B:P:C:F:M:U:t:l:p:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
+while getopts "i:v:K:L:B:P:C:F:M:U:t:l:p:r:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
   case $opt in
     i) DOCKERFILE="$OPTARG" ;;
     v) VERSION="$OPTARG" ;;
@@ -36,6 +37,7 @@ while getopts "i:v:K:L:B:P:C:F:M:U:t:l:p:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
     t) TIMEZONE="$OPTARG"; TIMEZONE_SET=true ;;
     l) LOCALE="$OPTARG"; LOCALE_SET=true ;;
     p) PHOC_SCALE="$OPTARG" ;;
+    r) GNOME_REFRESH_RATE="$OPTARG" ;;
     g) ENABLE_zh_tz="$OPTARG" ;;
     a) ENABLE_binfmt="$OPTARG" ;;
     b) ENABLE_yj="$OPTARG" ;;
@@ -52,7 +54,7 @@ while getopts "i:v:K:L:B:P:C:F:M:U:t:l:p:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
     U) ENABLE_usb_manager="$OPTARG" ;;
     u) USERNAME="$OPTARG" ;;
     A) LEGACY_ANLAND_INPUT="$OPTARG" ;;
-    *) echo "Usage: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|Phosh> [-B <x11|anland-wayland|zygone-wayland>] [-t <tz>] [-l <locale>] [-p <phoc_scale>] [-F true|false] [-M true|false] [-U true|false]" >&2; exit 1 ;;
+    *) echo "Usage: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|Phosh> [-B <x11|anland-wayland|zygone-wayland>] [-t <tz>] [-l <locale>] [-p <phoc_scale>] [-r <gnome_refresh_rate>] [-F true|false] [-M true|false] [-U true|false]" >&2; exit 1 ;;
   esac
 done
 
@@ -70,6 +72,11 @@ case "$LOCALE" in
 esac
 if [[ ! "$PHOC_SCALE" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
   echo "Error: invalid phoc scale '$PHOC_SCALE'." >&2
+  exit 1
+fi
+if [[ ! "$GNOME_REFRESH_RATE" =~ ^[0-9]+(\.[0-9]+)?$ ]] ||
+   ! LC_ALL=C awk -v r="$GNOME_REFRESH_RATE" 'BEGIN { exit !(r >= 30 && r <= 240) }'; then
+  echo "Error: invalid GNOME refresh rate '$GNOME_REFRESH_RATE' (expected 30-240)." >&2
   exit 1
 fi
 if [[ "$LOCALE" == "zh_CN.UTF-8" ]]; then
@@ -180,7 +187,7 @@ echo " Platform       : $PLATFORM"
 echo " Username       : $USERNAME"
 echo " Timezone/Locale: $TIMEZONE / $LOCALE"
 echo " Desktop        : $DESKTOP (autostart: $DESKTOP_AUTOSTART)"
-echo " Display Backend: $DISPLAY_BACKEND (phoc scale: $PHOC_SCALE)"
+echo " Display Backend: $DISPLAY_BACKEND (phoc scale: $PHOC_SCALE, gnome refresh: ${GNOME_REFRESH_RATE}Hz)"
 echo " Flatpak        : $ENABLE_flatpak | Mission Center: $ENABLE_mission_center | USB Manager: $ENABLE_usb_manager"
 echo " Chrome         : $ENABLE_chrome | nosnap: $ENABLE_nosnap | binfmt: $ENABLE_binfmt"
 echo " Hardware/NAT   : ${ENABLE_yj:-false} | systemd 257: $ENABLE_systemd257"
@@ -255,6 +262,7 @@ docker buildx build \
   --build-arg TIMEZONE_ARG="$TIMEZONE" \
   --build-arg LOCALE_ARG="$LOCALE" \
   --build-arg PHOC_SCALE_ARG="$PHOC_SCALE" \
+  --build-arg GNOME_REFRESH_RATE_ARG="$GNOME_REFRESH_RATE" \
   --build-arg ENABLE_zh_tz_ARG="$ENABLE_zh_tz" \
   --build-arg ENABLE_binfmt_ARG="$ENABLE_binfmt" \
   --build-arg ENABLE_yj_ARG="$ENABLE_yj" \

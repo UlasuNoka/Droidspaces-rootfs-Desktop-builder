@@ -42,6 +42,10 @@ on:
         required: false
         type: string
         default: '2.5'
+      gnome_refresh_rate:
+        required: false
+        type: string
+        default: '60'
       enable_zh_tz:
         required: true
         type: boolean
@@ -127,6 +131,7 @@ jobs:
       timezone_effective: ${{ steps.find-templates.outputs.timezone_effective }}
       locale_effective: ${{ steps.find-templates.outputs.locale_effective }}
       zh_tz_effective: ${{ steps.find-templates.outputs.zh_tz_effective }}
+      gnome_refresh_rate_effective: ${{ steps.find-templates.outputs.gnome_refresh_rate_effective }}
       release_tag: ${{ steps.prep.outputs.release_tag }}
       release_title: ${{ steps.prep.outputs.release_title }}
       build_id: ${{ steps.prep.outputs.build_id }}
@@ -151,6 +156,7 @@ jobs:
           TIMEZONE_INPUT: ${{ inputs.timezone }}
           LOCALE_INPUT: ${{ inputs.locale }}
           PHOC_SCALE_INPUT: ${{ inputs.phoc_scale }}
+          GNOME_REFRESH_RATE_INPUT: ${{ inputs.gnome_refresh_rate }}
           ENABLE_ZH_TZ_INPUT: ${{ inputs.enable_zh_tz }}
           UI_LANGUAGE: ${{ inputs.ui_language }}
           WAYLAND_PACKAGE_REPOSITORY: ${{ inputs.wayland_package_repository }}
@@ -205,6 +211,13 @@ jobs:
           if [[ ! "$PHOC_SCALE_INPUT" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
             fail "无效的 Phosh 缩放值：$PHOC_SCALE_INPUT" "Invalid phoc_scale value: $PHOC_SCALE_INPUT"
           fi
+          : "${GNOME_REFRESH_RATE_INPUT:=60}"
+          if [[ ! "$GNOME_REFRESH_RATE_INPUT" =~ ^[0-9]+(\.[0-9]+)?$ ]] ||
+             ! LC_ALL=C awk -v r="$GNOME_REFRESH_RATE_INPUT" 'BEGIN { exit !(r >= 30 && r <= 240) }'; then
+            fail "无效的 GNOME 虚拟刷新率：$GNOME_REFRESH_RATE_INPUT（范围 30-240）" \
+              "Invalid gnome_refresh_rate value: $GNOME_REFRESH_RATE_INPUT (expected 30-240)"
+          fi
+          GNOME_REFRESH_RATE_EFFECTIVE="$GNOME_REFRESH_RATE_INPUT"
           TIMEZONE_EFFECTIVE="$TIMEZONE_INPUT"
           LOCALE_EFFECTIVE="$LOCALE_INPUT"
           ZH_TZ_EFFECTIVE="$ENABLE_ZH_TZ_INPUT"
@@ -430,10 +443,12 @@ jobs:
           echo "timezone_effective=$TIMEZONE_EFFECTIVE" >> "$GITHUB_OUTPUT"
           echo "locale_effective=$LOCALE_EFFECTIVE" >> "$GITHUB_OUTPUT"
           echo "zh_tz_effective=$ZH_TZ_EFFECTIVE" >> "$GITHUB_OUTPUT"
+          echo "gnome_refresh_rate_effective=$GNOME_REFRESH_RATE_EFFECTIVE" >> "$GITHUB_OUTPUT"
           message "最终构建矩阵：$MATRIX" "Final decided build matrix: $MATRIX"
           message "桌面环境：$SUMMARY_DESKTOP_LABEL" "Desktop profiles: $SUMMARY_DESKTOP_LABEL"
           message "桌面开机自启动：$SUMMARY_AUTOSTART" "Desktop auto-start: $SUMMARY_AUTOSTART"
           message "显示后端：$SUMMARY_BACKEND_LABEL" "Display backends: $SUMMARY_BACKEND_LABEL"
+          message "GNOME 虚拟刷新率：${GNOME_REFRESH_RATE_EFFECTIVE}Hz" "GNOME virtual refresh rate: ${GNOME_REFRESH_RATE_EFFECTIVE}Hz"
           message "时区 / 区域：$TIMEZONE_EFFECTIVE / $LOCALE_EFFECTIVE" "Timezone / Locale: $TIMEZONE_EFFECTIVE / $LOCALE_EFFECTIVE"
           message "Wayland 软件包仓库：$WAYLAND_PACKAGE_REPOSITORY" \
             "Wayland package repository: $WAYLAND_PACKAGE_REPOSITORY"
@@ -511,6 +526,7 @@ jobs:
             -t "${{ needs.setup.outputs.timezone_effective }}" \
             -l "${{ needs.setup.outputs.locale_effective }}" \
             -p "${{ inputs.phoc_scale }}" \
+            -r "${{ needs.setup.outputs.gnome_refresh_rate_effective }}" \
             -g "${{ needs.setup.outputs.zh_tz_effective }}" \
             -a "${{ inputs.enable_binfmt }}" \
             -b "${{ inputs.enable_yj }}" \
@@ -581,6 +597,7 @@ jobs:
           DESKTOP_AUTOSTART: ${{ needs.setup.outputs.desktop_autostart }}
           DISPLAY_BACKEND: ${{ needs.setup.outputs.display_backend }}
           PHOC_SCALE: ${{ inputs.phoc_scale }}
+          GNOME_REFRESH_RATE: ${{ needs.setup.outputs.gnome_refresh_rate_effective }}
           TIMEZONE: ${{ needs.setup.outputs.timezone_effective }}
           LOCALE: ${{ needs.setup.outputs.locale_effective }}
           WAYLAND_PACKAGE_REPOSITORY: ${{ inputs.wayland_package_repository }}
@@ -614,6 +631,7 @@ jobs:
           - **桌面开机自启动**：$DESKTOP_AUTOSTART
           - **显示后端**：$DISPLAY_BACKEND
           - Phosh 缩放：$PHOC_SCALE
+          - GNOME 虚拟刷新率：${GNOME_REFRESH_RATE}Hz
           - 时区 / 区域：$TIMEZONE / $LOCALE
           - Wayland 软件包仓库：$WAYLAND_PACKAGE_REPOSITORY
           - PulseAudio 音频转发：$PULSE_AUDIO
@@ -646,6 +664,7 @@ jobs:
           - **Desktop auto-start**: $DESKTOP_AUTOSTART
           - **Display backend**: $DISPLAY_BACKEND
           - Phosh scale: $PHOC_SCALE
+          - GNOME virtual refresh rate: ${GNOME_REFRESH_RATE}Hz
           - Timezone / Locale: $TIMEZONE / $LOCALE
           - Wayland package repository: $WAYLAND_PACKAGE_REPOSITORY
           - PulseAudio Audio Forwarding: $PULSE_AUDIO

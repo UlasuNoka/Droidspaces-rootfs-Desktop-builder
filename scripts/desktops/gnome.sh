@@ -165,11 +165,18 @@ configure_zygone_runtime() {
                 "$refresh_fix_src" "$refresh_fix_so"
         fi
 
+        local refresh_rate="${GNOME_REFRESH_RATE_ARG:-${MUTTER_VIRTUAL_REFRESH_RATE:-60}}"
+        if [[ ! "$refresh_rate" =~ ^[0-9]+(\.[0-9]+)?$ ]] ||
+           ! LC_ALL=C awk -v r="$refresh_rate" 'BEGIN { exit !(r >= 30 && r <= 240) }'; then
+            refresh_rate=60
+        fi
+
         dropin_file="${dropin_dir}/10-zygone-devkit.conf"
         install -d -m 0755 "$dropin_dir"
         cat > "$dropin_file" <<EOF
 [Service]
 Environment=LD_PRELOAD=/usr/local/lib/droidspaces/libmdk-touch-shim.so:/usr/local/lib/droidspaces/libmutter-touch-queue-fix.so:/usr/local/lib/droidspaces/libmutter-virtual-refresh-fix.so
+Environment=MUTTER_VIRTUAL_REFRESH_RATE=${refresh_rate}
 ExecStart=
 ExecStart=${exec_start}
 EOF
