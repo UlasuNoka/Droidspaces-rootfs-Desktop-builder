@@ -169,7 +169,7 @@ desktop_backend_supported() {
         gnome:anland-wayland)
             case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
-        kde:zygone-wayland|kde-mobile:zygone-wayland|gnome:zygone-wayland)
+        kde:zygone-wayland|kde-mobile:zygone-wayland|gnome:zygone-wayland|niri:zygone-wayland|hyprland:zygone-wayland|mango:zygone-wayland|denial:zygone-wayland)
             case "$target" in
                 Debian-13|Debian-Testing|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
                 *) return 1 ;;
@@ -187,21 +187,13 @@ desktop_backend_supported() {
         niri:anland-wayland|hyprland:anland-wayland|mango:anland-wayland|denial:anland-wayland)
             case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
-        niri:zygone-wayland)
-            case "$target" in Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
-            ;;
-        hyprland:zygone-wayland)
-            case "$target" in Arch) return 0 ;; *) return 1 ;; esac
-            ;;
         *) return 1 ;;
     esac
 }
 
-desktop_wayland_targets_json() {
+wayland_build_candidates() {
     case "${1:-}" in
-        kde|kde-mobile|gnome|anland-next|niri|hyprland|mango|denial)
-            printf '%s\n' '["Debian-13","Ubuntu-26","Fedora-44","Fedora-45","Arch"]'
-            ;;
+        anland-wayland|zygone-wayland) printf '%s\n' Debian-13 Ubuntu-26 Fedora-44 Fedora-45 Arch ;;
         *) return 1 ;;
     esac
 }

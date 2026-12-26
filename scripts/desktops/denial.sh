@@ -30,10 +30,32 @@ configure_environment() {
         )
     fi
 
-    [[ "$backend" == anland-wayland ]] || {
-        echo "$desktop 显示后端无效：$backend" >&2
-        return 1
-    }
+    case "$backend" in
+        anland-wayland)
+            assignments+=(
+                QT_QPA_PLATFORM=wayland
+                ANLAND=1
+                ANLAND_PRESENT_BACKEND=legacy
+                ANLAND_SOCKET=/run/display.sock
+                ANLAND_DRM_DEVICE=/dev/dri/renderD128
+                ANLAND_SKIP_IMPLICIT_SYNC_WAIT=1
+                XWAYLAND_GBM_DEVICE=/dev/dri/renderD128
+                MESA_LOADER_DRIVER_OVERRIDE=kgsl
+                GALLIUM_DRIVER=kgsl
+                FD_FORCE_KGSL=1
+                MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
+            )
+            ;;
+        zygone-wayland)
+            assignments+=(
+                'QT_QPA_PLATFORM="wayland;xcb"'
+            )
+            ;;
+        *)
+            echo "$desktop 显示后端无效：$backend" >&2
+            return 1
+            ;;
+    esac
     assignments+=("XDG_CURRENT_DESKTOP=$xdg_desktop" "XDG_SESSION_DESKTOP=$xdg_desktop")
     touch "$environment_file"
     for assignment in "${assignments[@]}"; do
@@ -57,6 +79,9 @@ install_minimal_deb() {
     if need_zh_packs; then
         packages+=(fonts-noto-cjk)
     fi
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(xwayland dbus-daemon)
+    fi
     apt-get install -y --no-install-recommends "${packages[@]}"
 }
 
@@ -70,6 +95,9 @@ install_minimal_fedora() {
     if need_zh_packs; then
         packages+=(google-noto-sans-cjk-fonts)
     fi
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(xorg-x11-server-Xwayland dbus-daemon)
+    fi
     dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
 }
 
@@ -82,6 +110,9 @@ install_minimal_arch() {
     )
     if need_zh_packs; then
         packages+=(noto-fonts-cjk)
+    fi
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(xorg-xwayland dbus)
     fi
     pacman -S --noconfirm --needed "${packages[@]}"
 }

@@ -69,6 +69,28 @@ install_minimal_deb() {
     if need_zh_packs; then
         packages+=(fonts-noto-cjk)
     fi
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(xwayland)
+        if [[ "$ID" == debian ]]; then
+            cat > "${ROOTFS_DIR:-}/etc/apt/sources.list.d/droidspaces-hyprland.sources" <<'EOF'
+Types: deb
+URIs: https://deb.debian.org/debian
+Suites: trixie-backports
+Components: main
+Architectures: arm64
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+            apt-get update
+            # Hyprland requires newer libxkbcommon; keep kitty's X11 lib in sync.
+            packages+=(
+                hyprland/trixie-backports xdg-desktop-portal-hyprland/trixie-backports
+                hyprlauncher/trixie-backports
+                libxkbcommon0/trixie-backports libxkbcommon-x11-0/trixie-backports
+            )
+        else
+            packages+=(hyprland xdg-desktop-portal-hyprland)
+        fi
+    fi
     apt-get install -y --no-install-recommends "${packages[@]}"
 }
 
@@ -82,6 +104,9 @@ install_minimal_fedora() {
     )
     if need_zh_packs; then
         packages+=(google-noto-sans-cjk-fonts)
+    fi
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(xorg-x11-server-Xwayland)
     fi
     dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
 }
@@ -104,10 +129,6 @@ install_minimal_arch() {
 }
 
 install_profile() {
-    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland && ! "$ID" =~ ^(arch|archarm|archlinux)$ ]]; then
-        echo "$desktop 在 $ID ${VERSION_ID:-} 上不支持 zygone-wayland 显示后端。" >&2
-        return 1
-    fi
     case "$ID:${VERSION_ID:-}" in
         debian:13*|ubuntu:26.04*) install_minimal_deb ;;
         fedora:43*|fedora:44*|fedora:45*) install_minimal_fedora ;;

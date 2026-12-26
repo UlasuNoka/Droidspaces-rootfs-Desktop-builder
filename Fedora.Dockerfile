@@ -82,12 +82,18 @@ RUN dnf install -y --setopt=install_weak_deps=False \
     dnf clean all && \
     rm -rf /var/cache/dnf
 
-############################################## Anland Wayland Support ################################################
+############################################## Wayland Prebuilt Package Support ################################################
 RUN if [ "$DISPLAY_BACKEND" = "anland-wayland" ]; then \
         echo "--> [enabled] Installing Anland packages for $DESKTOP (${ANLAND_PACKAGE_REVISION})..." && \
         ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
         /usr/local/sbin/install-anland-desktop "$DESKTOP" --1 && \
         echo "--> [enabled] Anland support installed for $DESKTOP"; \
+    elif [ "$DISPLAY_BACKEND" = "zygone-wayland" ] && { [ "$DESKTOP" = "hyprland" ] || [ "$DESKTOP" = "mango" ] || [ "$DESKTOP" = "denial" ]; }; then \
+        echo "--> [enabled] Installing Zygone compositor package for $DESKTOP (${ANLAND_PACKAGE_REVISION})..." && \
+        ANLAND_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
+        ZYGONE_RELEASE_REPOSITORY="$ANLAND_RELEASE_REPOSITORY" \
+        /usr/local/sbin/install-zygone-compositor "$DESKTOP" --1 && \
+        echo "--> [enabled] Zygone compositor installed for $DESKTOP"; \
     fi
 
 # Force iptables-legacy (required for Android kernel compatibility)

@@ -52,7 +52,7 @@ while getopts "i:v:K:L:B:P:C:F:M:U:t:l:p:r:a:b:c:d:e:f:g:h:n:S:u:A:" opt; do
     U) ENABLE_usb_manager="$OPTARG" ;;
     u) USERNAME="$OPTARG" ;;
     A) LEGACY_ANLAND_INPUT="$OPTARG" ;;
-    *) echo "Usage: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|Phosh> [-B <x11|anland-wayland|zygone-wayland>] [-t <tz>] [-l <locale>] [-p <phoc_scale>] [-r <gnome_refresh_rate>] [-F true|false] [-M true|false] [-U true|false]" >&2; exit 1 ;;
+    *) echo "Usage: $0 -i <target|template.Dockerfile> -K <none|KDE|'KDE mobile'|GNOME|Phosh|'Anland Next'|Niri|Hyprland|Mango|Denial> [-B <x11|anland-wayland|zygone-wayland>] [-t <tz>] [-l <locale>] [-p <phoc_scale>] [-r <gnome_refresh_rate>] [-F true|false] [-M true|false] [-U true|false]" >&2; exit 1 ;;
   esac
 done
 
@@ -163,6 +163,7 @@ if [[ "$DISPLAY_BACKEND" == anland-wayland || "$DISPLAY_BACKEND" == zygone-wayla
   PulseAudio="none"
 fi
 ANLAND_PACKAGE_FAMILY="$(anland_package_family "$DESKTOP" "$DISPLAY_BACKEND" || true)"
+ZYGONE_PACKAGE_FAMILY="$(zygone_package_family "$PREFIX" "$DESKTOP" "$DISPLAY_BACKEND" || true)"
 
 if ! desktop_target_supported "$PREFIX" "$DESKTOP"; then
   echo "错误：$PREFIX 不支持桌面 $DESKTOP。" >&2
@@ -206,6 +207,13 @@ if [ -n "$ANLAND_PACKAGE_FAMILY" ]; then
   ANLAND_RELEASE_TAG="$ANLAND_RESOLVED_RELEASE_TAG"
   ANLAND_PACKAGE_REVISION="$ANLAND_RESOLVED_REVISION"
   echo " Anland ${ANLAND_PACKAGE_FAMILY^^} package Release: $ANLAND_RELEASE_REPOSITORY @ $ANLAND_RELEASE_TAG"
+elif [ -n "$ZYGONE_PACKAGE_FAMILY" ]; then
+  if ! zygone_prepare_release "$ZYGONE_PACKAGE_FAMILY" "$ANLAND_RELEASE_REPOSITORY" "$ANLAND_PACKAGE_REVISION"; then
+    exit 1
+  fi
+  ANLAND_RELEASE_TAG="$ANLAND_RESOLVED_RELEASE_TAG"
+  ANLAND_PACKAGE_REVISION="$ANLAND_RESOLVED_REVISION"
+  echo " Zygone ${ZYGONE_PACKAGE_FAMILY^^} package Release: $ANLAND_RELEASE_REPOSITORY @ $ANLAND_RELEASE_TAG"
 else
   ANLAND_PACKAGE_REVISION="disabled"
 fi

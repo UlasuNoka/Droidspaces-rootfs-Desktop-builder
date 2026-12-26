@@ -93,11 +93,7 @@ if [[ "$desktop" == kde && "$backend" == x11 && "${ID:-}" == fedora && "${VERSIO
     echo "Fedora 45 does not support KDE X11; use Anland Wayland or Zygone." >&2
     exit 1
 fi
-if [[ "$desktop" == kde-mobile && "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
-    echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
-    exit 1
-fi
-if [[ "$desktop" == gnome && "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
+if [[ "$desktop" =~ ^(kde-mobile|gnome|niri|hyprland|mango|denial)$ && "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
@@ -112,30 +108,6 @@ if [[ "$desktop" == phosh ]]; then
     fi
 fi
 if [[ "$desktop" == anland-next && "$backend" != anland-wayland ]]; then
-    echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
-    exit 1
-fi
-if [[ "$desktop" == niri ]]; then
-    if [[ "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
-        echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
-        exit 1
-    fi
-    if [[ "$backend" == zygone-wayland && ! "${ID:-}" =~ ^(fedora|arch|archarm|archlinux)$ ]]; then
-        echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown})" >&2
-        exit 1
-    fi
-fi
-if [[ "$desktop" == hyprland ]]; then
-    if [[ "$backend" != anland-wayland && "$backend" != zygone-wayland ]]; then
-        echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
-        exit 1
-    fi
-    if [[ "$backend" == zygone-wayland && ! "${ID:-}" =~ ^(arch|archarm|archlinux)$ ]]; then
-        echo "不支持的桌面与显示后端组合：$desktop/$backend (${ID:-unknown})" >&2
-        exit 1
-    fi
-fi
-if [[ "$desktop" =~ ^(mango|denial)$ && "$backend" != anland-wayland ]]; then
     echo "不支持的桌面与显示后端组合：$desktop/$backend" >&2
     exit 1
 fi
@@ -172,6 +144,20 @@ if [[ "$desktop" == niri && "$backend" == zygone-wayland && ! -e "$rootfs/home/$
             break
         fi
     done
+fi
+
+# Ubuntu 26.04 的默认 Super+R 绑定使用了仓库中没有的 hyprlauncher。
+if [[ "$desktop" == hyprland && "$backend" == zygone-wayland && "${ID:-}" == ubuntu ]]; then
+    hypr_config="$rootfs/home/$username/.config/hypr/hyprland.conf"
+    hypr_default="$rootfs/usr/share/hypr/hyprland.conf"
+    if [[ ! -e "$hypr_config" && -s "$hypr_default" ]]; then
+        install -Dm0644 "$hypr_default" "$hypr_config"
+        sed -i 's/^\$menu = hyprlauncher$/$menu = fuzzel/' "$hypr_config"
+    fi
+fi
+
+if [[ "$desktop" == mango && "$backend" == zygone-wayland && ! -e "$rootfs/home/$username/.config/mango/config.conf" && -s "$rootfs/etc/mango/config.conf" ]]; then
+    install -Dm0644 "$rootfs/etc/mango/config.conf" "$rootfs/home/$username/.config/mango/config.conf"
 fi
 
 if [[ "${ENABLE_srf_ARG:-false}" == true ]]; then

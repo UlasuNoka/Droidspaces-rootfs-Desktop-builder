@@ -90,6 +90,9 @@ install_minimal_deb() {
     if need_zh_packs; then
         packages+=(fonts-noto-cjk)
     fi
+    if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
+        packages+=(xwayland)
+    fi
     for opt_pkg in mako-notifier swaybg; do
         if apt-cache show "$opt_pkg" >/dev/null 2>&1; then
             packages+=("$opt_pkg")
@@ -118,13 +121,7 @@ install_minimal_fedora() {
 
 install_profile() {
     case "$ID:${VERSION_ID:-}" in
-        debian:13*|ubuntu:26.04*)
-            if [[ "${DISPLAY_BACKEND:-}" == zygone-wayland ]]; then
-                echo "$desktop 在 $ID ${VERSION_ID:-} 上不支持 zygone-wayland 显示后端。" >&2
-                return 1
-            fi
-            install_minimal_deb
-            ;;
+        debian:13*|ubuntu:26.04*) install_minimal_deb ;;
         fedora:43*|fedora:44*|fedora:45*) install_minimal_fedora ;;
         arch:*|archarm:*|archlinux:*) install_niri_arch ;;
         *) echo "$desktop 不支持当前发行版：$ID ${VERSION_ID:-}" >&2; return 1 ;;
